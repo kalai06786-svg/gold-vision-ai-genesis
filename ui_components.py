@@ -102,7 +102,7 @@ def fmt_mtf(b):
 def render_tw_chart(df, risk=None, mode="Candles", dark=False):
     w = (df.tail(300).drop_duplicates(subset=["timestamp"])
          .sort_values("timestamp").reset_index(drop=True))
-    ts = (w["timestamp"].astype("int64") // 10**9).tolist()
+    ts = [int(t.timestamp()) for t in w["timestamp"]]
     cs = w["Close"].astype(float)
     m5 = cs.rolling(5, min_periods=1).mean()
     m10 = cs.rolling(10, min_periods=1).mean()
