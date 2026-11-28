@@ -1,5 +1,5 @@
-"""GOLD VISION AI GENESIS — Trade W Mobile Terminal."""
-import os, sys
+"""GOLD VISION AI GENESIS — Live Trade W Mobile Terminal."""
+import os, sys, requests
 from pathlib import Path
 import pandas as pd, streamlit as st, yfinance as yf
 
@@ -23,19 +23,50 @@ st.set_page_config(
     page_icon=str(LOGO) if LOGO.is_file() else None,
     layout="centered")
 
+try:
+    has_oa = bool(st.secrets.get("OANDA_API_TOKEN", ""))
+except Exception:
+    has_oa = False
+
 c1, c2, c3 = st.columns([1, 5, 2])
 if LOGO.is_file(): c1.image(str(LOGO), width=40)
-src = c2.selectbox("Feed", [
-    "Yahoo GC=F (Free Proxy)", "OANDA Practice (XAUUSD)"],
-    label_visibility="collapsed")
+feeds = ["Kraken Live Gold (PAXGUSD · No Key)",
+         "OANDA Practice (XAUUSD)",
+         "Yahoo GC=F (Futures Proxy)"]
+src = c2.selectbox("Feed", feeds, index=1 if has_oa else 0,
+                   label_visibility="collapsed")
 dark = c3.toggle("Dark", value=False)
 inject_tw_theme(dark_mode=dark)
 
-@st.cache_data(ttl=30)
+@st.cache_data(ttl=15)
 def load_feeds(name):
     norm = CandleNormalizer()
+    if name.startswith("Kraken"):
+        def _kr(iv):
+            u = "https://api.kraken.com/0/public/OHLC"
+            r = requests.get(u, params={"pair": "PAXGUSD",
+                             "interval": iv}, timeout=15)
+            r.raise_for_status()
+            res = r.json()["result"]
+            k = next(x for x in res if x != "last")
+            rows = res[k][:-1]
+            df = pd.DataFrame(rows, columns=[
+                "t", "Open", "High", "Low", "Close",
+                "vwap", "Volume", "cnt"])
+            for col in ("Open", "High", "Low", "Close", "Volume"):
+                df[col] = df[col].astype(float)
+            df["timestamp"] = pd.to_datetime(
+                df["t"].astype(int), unit="s", utc=True)
+            return df[["timestamp", "Open", "High",
+                       "Low", "Close", "Volume"]]
+        m5, _ = norm.normalize(_kr(5), "KRAKEN", "M5")
+        m15, _ = norm.normalize(_kr(15), "KRAKEN", "M15")
+        h1, _ = norm.normalize(_kr(60), "KRAKEN", "H1")
+        return (m5.tail(500).reset_index(drop=True),
+                m15.tail(200).reset_index(drop=True),
+                h1.tail(150).reset_index(drop=True), "PAXGUSD")
     if name.startswith("OANDA"):
-        if "OANDA_API_TOKEN" in st.secrets:
+        if has_oa:
             os.environ["OANDA_API_TOKEN"] = st.secrets[
                 "OANDA_API_TOKEN"]
         oa = OANDAConnector("practice")
@@ -62,21 +93,29 @@ def load_feeds(name):
             m15.tail(200).reset_index(drop=True),
             h1.tail(150).reset_index(drop=True), "GC=F")
 
-if st.button("Refresh Market Data", type="primary",
+if st.button("Refresh Live Market Data", type="primary",
              use_container_width=True):
     st.cache_data.clear()
 
-m5, m15, h1, sym = load_feeds(src)
+try:
+    m5, m15, h1, sym = load_feeds(src)
+except Exception as exc:
+    st.error(f"Feed error ({src}): {exc}")
+    st.stop()
+
+now_utc = pd.Timestamp.now(tz="UTC")
+age_m = max(0, int((now_utc - m5["timestamp"].max()
+                    ).total_seconds() // 60))
 eng = GoldVisionSignalEngine(min_candles=30)
 eng.qv = CandleQualityValidator(min_candles=30, max_intraday_gaps=15)
-card = eng.generate(
-    m5, m15, h1, instrument=sym,
-    reference_time=m5["timestamp"].max() + pd.Timedelta(minutes=2))
+card = eng.generate(m5, m15, h1, instrument=sym,
+                    reference_time=now_utc)
 rk, cl = card["risk"], float(m5["Close"].iloc[-1])
 o0 = float(m5["Open"].iloc[0])
 pct = ((cl - o0) / o0) * 100.0 if o0 else 0.0
-ft = "OANDA Proxy" if sym == "XAUUSD" else "Yahoo Gold"
-render_tw_header(sym, cl, pct, card["direction"], feed=ft)
+live_tag = (f"LIVE · {age_m}m ago" if age_m <= 15
+            else f"STALE · {age_m // 60}h {age_m % 60}m ago")
+render_tw_header(sym, cl, pct, card["direction"], feed=live_tag)
 
 t1, t2, t3, t4 = st.tabs(["Chart", "Signal", "Indicators", "Backtest"])
 with t1:
