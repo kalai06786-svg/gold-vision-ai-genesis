@@ -1,67 +1,189 @@
-"""TradingView Lightweight Charts (60 FPS touch zoom/pan) + MT5 dark UI."""
+"""GOLD VISION — Trade W Mobile & Web Chart UI."""
 import json
 import streamlit as st
 import streamlit.components.v1 as components
 
-TV_CSS = """<style>
-.stApp{background:#0B0E14;color:#D1D4DC;}
-.tv-bar{display:flex;justify-content:space-between;align-items:center;
-  background:#141821;border:1px solid #232A36;padding:10px 12px;border-radius:6px;margin-bottom:8px;}
-.tv-sym{font-size:1.05rem;font-weight:700;color:#FFF;}
-.tv-px{font-size:1.05rem;font-weight:600;color:#F8FAFC;margin-left:8px;}
-.tv-pill{padding:3px 10px;border-radius:4px;font-size:.78rem;font-weight:700;}
-.tv-row{display:flex;justify-content:space-between;align-items:center;
-  padding:8px 4px;border-bottom:1px solid #1F2633;font-size:.85rem;}
-.tv-k{color:#848E9C;} .tv-v{color:#EAECEF;font-weight:600;}
-div.stButton>button[kind="primary"]{background:#2962FF;color:#FFF;border:none;border-radius:6px;font-weight:600;}
-</style>"""
+def inject_tw_theme(dark_mode=False):
+    if dark_mode:
+        bg, cd, bd = "#0B0E14", "#12161F", "#222936"
+        tx, mu, tb = "#EAECEF", "#848E9C", "#161B26"
+    else:
+        bg, cd, bd = "#F5F7FA", "#FFFFFF", "#E8ECF0"
+        tx, mu, tb = "#1E2329", "#707A8A", "#FFFFFF"
+    st.markdown(f"""<style>
+.stApp{{background:{bg};color:{tx};}}
+.block-container{{padding-top:.7rem;max-width:520px;}}
+.tw-hdr{{display:flex;justify-content:space-between;
+ align-items:center;background:{cd};border:1px solid {bd};
+ border-radius:12px;padding:12px 14px;margin-bottom:10px;}}
+.tw-sym{{font-size:1.1rem;font-weight:800;color:{tx};}}
+.tw-sub{{font-size:.72rem;color:{mu};margin-left:6px;}}
+.tw-px{{font-size:1.35rem;font-weight:800;color:{tx};}}
+.tw-pct{{font-size:.82rem;font-weight:700;margin-left:8px;}}
+.tw-sig{{padding:5px 12px;border-radius:999px;
+ font-size:.78rem;font-weight:800;}}
+.tw-act{{position:relative;display:grid;gap:10px;
+ grid-template-columns:1fr 1fr;margin:10px 0 4px;}}
+.tw-sell,.tw-buy{{border-radius:10px;padding:10px 14px;
+ color:#FFF;display:flex;flex-direction:column;}}
+.tw-sell{{background:#F1525B;align-items:flex-start;}}
+.tw-buy{{background:#00B578;align-items:flex-end;}}
+.tw-lbl{{font-size:.7rem;font-weight:700;opacity:.92;}}
+.tw-bpx{{font-size:1.15rem;font-weight:800;}}
+.tw-sc{{font-size:.68rem;opacity:.9;}}
+.tw-sp{{position:absolute;left:50%;top:50%;
+ transform:translate(-50%,-50%);background:{cd};color:{tx};
+ border:2px solid {bd};border-radius:999px;
+ padding:4px 10px;font-size:.72rem;font-weight:800;}}
+.tw-note{{text-align:center;font-size:.7rem;color:{mu};
+ margin-bottom:10px;}}
+.tw-card{{background:{cd};border:1px solid {bd};
+ border-radius:12px;padding:4px 14px;margin-bottom:10px;}}
+.tw-row{{display:flex;justify-content:space-between;
+ padding:9px 0;border-bottom:1px solid {bd};font-size:.84rem;}}
+.tw-row:last-child{{border-bottom:none;}}
+.tw-k{{color:{mu};}} .tw-v{{color:{tx};font-weight:700;}}
+div[role="radiogroup"]{{background:{tb};border:1px solid {bd};
+ border-radius:10px;padding:4px 6px;gap:4px;}}
+div.stButton>button[kind="primary"]{{background:#00B578;
+ color:#FFF;border:none;border-radius:10px;font-weight:700;}}
+</style>""", unsafe_allow_html=True)
 
-def inject_tv_theme(): st.markdown(TV_CSS, unsafe_allow_html=True)
+def render_tw_header(sym, close, pct, sig, feed=""):
+    pc = "#00B578" if pct >= 0 else "#F1525B"
+    ar = "▲" if pct >= 0 else "▼"
+    sc = ("#00B578" if sig == "BUY"
+          else ("#F1525B" if sig == "SELL" else "#F59E0B"))
+    sb = f'<span class="tw-sub">{feed}</span>' if feed else ""
+    st.markdown(
+        f'<div class="tw-hdr"><div>'
+        f'<div><span class="tw-sym">{sym}</span>{sb}</div>'
+        f'<div><span class="tw-px">{close:,.2f}</span>'
+        f'<span class="tw-pct" style="color:{pc};">'
+        f'{ar} {pct:+.2f}%</span></div></div>'
+        f'<span class="tw-sig" style="background:{sc}1F;'
+        f'color:{sc};border:1px solid {sc}55;">{sig}</span>'
+        f'</div>', unsafe_allow_html=True)
 
-def render_ticker_bar(sym, close, pct, sig):
-    pcol = "#00C853" if pct >= 0 else "#FF1744"
-    scol = "#00C853" if sig == "BUY" else ("#FF1744" if sig == "SELL" else "#F59E0B")
-    st.markdown(f"""<div class="tv-bar"><div><span class="tv-sym">{sym}</span>
-      <span class="tv-px">{close:.2f}</span><span style="color:{pcol};font-size:.84rem;margin-left:6px;">{pct:+.2f}%</span></div>
-      <span class="tv-pill" style="background:{scol}22;color:{scol};border:1px solid {scol}66;">{sig}</span></div>""", unsafe_allow_html=True)
+def render_tw_action_bar(close, bull, bear, sp=0.25):
+    s_px, b_px = close - sp / 2.0, close + sp / 2.0
+    st.markdown(
+        f'<div class="tw-act"><div class="tw-sell">'
+        f'<span class="tw-lbl">SELL REF</span>'
+        f'<span class="tw-bpx">{s_px:,.2f}</span>'
+        f'<span class="tw-sc">Bear: {bear}</span></div>'
+        f'<div class="tw-buy">'
+        f'<span class="tw-lbl">BUY REF</span>'
+        f'<span class="tw-bpx">{b_px:,.2f}</span>'
+        f'<span class="tw-sc">Bull: {bull}</span></div>'
+        f'<div class="tw-sp">{sp:.2f}</div></div>'
+        f'<div class="tw-note">'
+        f'Analysis Only — No Live Orders</div>',
+        unsafe_allow_html=True)
 
-def render_row(label, value_html):
-    st.markdown(f'<div class="tv-row"><span class="tv-k">{label}</span><span class="tv-v">{value_html}</span></div>', unsafe_allow_html=True)
+def render_rows_card(rows):
+    h = "".join(
+        f'<div class="tw-row"><span class="tw-k">{k}</span>'
+        f'<span class="tw-v">{v}</span></div>'
+        for k, v in rows)
+    st.markdown(f'<div class="tw-card">{h}</div>',
+                unsafe_allow_html=True)
 
-def fmt_mtf(biases):
-    tag = lambda tf: f'<span style="color:{"#00C853" if biases.get(tf)=="BULLISH" else ("#FF1744" if biases.get(tf)=="BEARISH" else "#848E9C")};">{biases.get(tf,"NEUTRAL")}</span>'
-    return f"{tag('H1')} / {tag('M15')} / {tag('M5')}"
+def render_row(k, v): render_rows_card([(k, v)])
 
-def render_tv_chart(df, risk=None):
-    w = df.tail(300).drop_duplicates(subset=["timestamp"]).sort_values("timestamp").reset_index(drop=True)
-    ema = w["Close"].ewm(span=20, adjust=False).mean()
-    ts_s = (w["timestamp"].astype("int64") // 10**9).tolist()
-    candles = [{"time": t, "open": round(float(o), 2), "high": round(float(h), 2),
-                "low": round(float(l), 2), "close": round(float(c), 2)}
-               for t, o, h, l, c in zip(ts_s, w["Open"], w["High"], w["Low"], w["Close"])]
-    ema_d = [{"time": t, "value": round(float(v), 2)} for t, v in zip(ts_s, ema)]
-    vol_d = [{"time": t, "value": float(v), "color": "#00C85355" if c >= o else "#FF174455"}
-             for t, o, c, v in zip(ts_s, w["Open"], w["Close"], w["Volume"])]
-    lines = []
+def fmt_mtf(b):
+    def t(tf):
+        v = b.get(tf, "NEUTRAL")
+        c = ("#00B578" if v == "BULLISH"
+             else ("#F1525B" if v == "BEARISH" else "#707A8A"))
+        return f'<span style="color:{c};">{v}</span>'
+    return f"{t('H1')} / {t('M15')} / {t('M5')}"
+
+def render_tw_chart(df, risk=None, mode="Candles", dark=False):
+    w = (df.tail(300).drop_duplicates(subset=["timestamp"])
+         .sort_values("timestamp").reset_index(drop=True))
+    ts = (w["timestamp"].astype("int64") // 10**9).tolist()
+    cs = w["Close"].astype(float)
+    m5 = cs.rolling(5, min_periods=1).mean()
+    m10 = cs.rolling(10, min_periods=1).mean()
+    m30 = cs.rolling(30, min_periods=1).mean()
+    cd = [{"time": t, "open": round(float(o), 2),
+           "high": round(float(h), 2), "low": round(float(l), 2),
+           "close": round(float(c), 2)}
+          for t, o, h, l, c in zip(
+              ts, w["Open"], w["High"], w["Low"], w["Close"])]
+    ld = [{"time": t, "value": round(float(c), 2)}
+          for t, c in zip(ts, cs)]
+    d5 = [{"time": t, "value": round(float(v), 2)}
+          for t, v in zip(ts, m5)]
+    d10 = [{"time": t, "value": round(float(v), 2)}
+           for t, v in zip(ts, m10)]
+    d30 = [{"time": t, "value": round(float(v), 2)}
+           for t, v in zip(ts, m30)]
+    ls = []
     if risk and risk.get("risk_approved"):
-        for lbl, k, col in (("Entry", "entry_reference", "#2979FF"), ("SL", "stop_loss_reference", "#FF1744"), ("TP", "take_profit_reference", "#00C853")):
-            if risk.get(k): lines.append({"price": float(risk[k]), "color": col, "title": lbl})
-    html = f"""<div id="tv" style="width:100%;height:410px;background:#000;"></div>
-    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-    <script>
-      const el=document.getElementById('tv');
-      const ch=LightweightCharts.createChart(el,{{width:el.clientWidth,height:410,
-        layout:{{background:{{color:'#000000'}},textColor:'#9CA3AF'}},
-        grid:{{vertLines:{{color:'#1C222D'}},horzLines:{{color:'#1C222D'}}}},
-        timeScale:{{timeVisible:true,secondsVisible:false,borderColor:'#2A2E39'}},
-        rightPriceScale:{{borderColor:'#2A2E39'}},handleScroll:true,handleScale:true}});
-      const cs=ch.addCandlestickSeries({{upColor:'#00C853',downColor:'#FF1744',borderVisible:false,wickUpColor:'#00C853',wickDownColor:'#FF1744'}});
-      const cd={json.dumps(candles)}; cs.setData(cd);
-      const em=ch.addLineSeries({{color:'#2979FF',lineWidth:1.5,priceLineVisible:false}}); em.setData({json.dumps(ema_d)});
-      const vl=ch.addHistogramSeries({{priceFormat:{{type:'volume'}},priceScaleId:''}});
-      vl.priceScale().applyOptions({{scaleMargins:{{top:0.82,bottom:0}}}}); vl.setData({json.dumps(vol_d)});
-      {json.dumps(lines)}.forEach(l=>cs.createPriceLine({{price:l.price,color:l.color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:l.title}}));
-      ch.timeScale().setVisibleLogicalRange({{from:Math.max(0,cd.length-45),to:cd.length+2}});
-      new ResizeObserver(()=>ch.applyOptions({{width:el.clientWidth}})).observe(el);
-    </script>"""
-    components.html(html, height=416)
+        for lb, k, col in (
+            ("Entry", "entry_reference", "#2979FF"),
+            ("SL", "stop_loss_reference", "#F1525B"),
+            ("TP", "take_profit_reference", "#00B578"),
+        ):
+            if risk.get(k):
+                ls.append({"price": float(risk[k]),
+                           "color": col, "title": lb})
+    bg = "#12161F" if dark else "#FFFFFF"
+    tx = "#9CA3AF" if dark else "#707A8A"
+    gd = "#1D2432" if dark else "#F1F3F6"
+    bd = "#222936" if dark else "#E8ECF0"
+    is_l = (mode == "Line")
+    lg = "" if is_l else (
+        f'<div style="position:absolute;top:8px;left:10px;'
+        f'z-index:9;font:600 11px sans-serif;display:flex;'
+        f'gap:8px;background:{bg}CC;padding:2px 6px;'
+        f'border-radius:4px;">'
+        f'<span style="color:#9C27B0;">MA5:{m5.iloc[-1]:.2f}'
+        f'</span>'
+        f'<span style="color:#00BCD4;">MA10:{m10.iloc[-1]:.2f}'
+        f'</span>'
+        f'<span style="color:#FF9800;">MA30:{m30.iloc[-1]:.2f}'
+        f'</span></div>')
+    url = ("https://unpkg.com/lightweight-charts@4.2.0/dist/"
+           "lightweight-charts.standalone.production.js")
+    html = f"""<div style="position:relative;height:395px;
+ background:{bg};border:1px solid {bd};border-radius:12px;">
+ {lg}<div id="twc" style="width:100%;height:395px;"></div></div>
+ <script src="{url}"></script><script>
+ const el=document.getElementById('twc');
+ const ch=LightweightCharts.createChart(el,{{
+  width:el.clientWidth,height:395,
+  layout:{{background:{{color:'{bg}'}},textColor:'{tx}'}},
+  grid:{{vertLines:{{color:'{gd}'}},horzLines:{{color:'{gd}'}}}},
+  timeScale:{{timeVisible:true,secondsVisible:false}},
+  handleScroll:true,handleScale:true}});
+ const isL={json.dumps(is_l)}, cd={json.dumps(cd)},
+  ld={json.dumps(ld)}, ls={json.dumps(ls)};
+ let s;
+ if(isL){{s=ch.addAreaSeries({{lineColor:'#00B578',lineWidth:2,
+  topColor:'rgba(0,181,120,0.28)',
+  bottomColor:'rgba(0,181,120,0)'}});s.setData(ld);}}
+ else{{s=ch.addCandlestickSeries({{upColor:'#00B578',
+  downColor:'#F1525B',borderVisible:false,
+  wickUpColor:'#00B578',wickDownColor:'#F1525B'}});
+  s.setData(cd);
+  const opt=(c)=>({{color:c,lineWidth:1.2,
+   priceLineVisible:false,lastValueVisible:false}});
+  ch.addLineSeries(opt('#9C27B0')).setData({json.dumps(d5)});
+  ch.addLineSeries(opt('#00BCD4')).setData({json.dumps(d10)});
+  ch.addLineSeries(opt('#FF9800')).setData({json.dumps(d30)});}}
+ ls.forEach(l=>s.createPriceLine({{price:l.price,color:l.color,
+  lineWidth:1,lineStyle:2,axisLabelVisible:true,title:l.title}}));
+ const n=isL?ld.length:cd.length;
+ ch.timeScale().setVisibleLogicalRange({{
+  from:Math.max(0,n-48),to:n+3}});
+ new ResizeObserver(()=>ch.applyOptions({{
+  width:el.clientWidth}})).observe(el);
+ </script>"""
+    components.html(html, height=402)
+
+inject_tv_theme = inject_tw_theme
+render_ticker_bar = render_tw_header
+render_tv_chart = render_tw_chart
