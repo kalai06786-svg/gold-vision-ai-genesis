@@ -54,3 +54,35 @@ def active_news_shield(events, window_min: int = 15):
         if ev.get("impact") == "High" and abs(ev["mins_until"]) <= window_min:
             return ev
     return None
+
+
+def fetch_macro_clues():
+    try:
+        import yfinance as yf
+        def _chg(sym):
+            d = yf.download(sym, period="10d", interval="1d",
+                            progress=False, auto_adjust=False)
+            if isinstance(d.columns, pd.MultiIndex):
+                d.columns = d.columns.get_level_values(0)
+            c = d["Close"].dropna()
+            if len(c) < 2: return None, None
+            cur = float(c.iloc[-1])
+            prv = float(c.iloc[-5 if len(c) >= 5 else 0])
+            pct = ((cur - prv) / prv) * 100.0 if prv else 0.0
+            return cur, pct
+        dxy, dp = _chg("DX-Y.NYB")
+        y10, yp = _chg("^TNX")
+        if dxy is None or y10 is None: return None
+        if dp < -0.15 and yp < -0.5:
+            lean = "GOLD UP (Dollar & Yields Falling)"
+        elif dp > 0.15 and yp > 0.5:
+            lean = "GOLD DOWN (Dollar & Yields Rising)"
+        else:
+            lean = "MIXED (Wait for Actual News)"
+        return {
+            "dxy": f"{dxy:.2f} ({dp:+.2f}% 5d)",
+            "us10y": f"{y10:.2f}% ({yp:+.2f}% 5d)",
+            "lean": lean,
+        }
+    except Exception:
+        return None

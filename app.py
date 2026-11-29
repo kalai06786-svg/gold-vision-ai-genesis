@@ -12,7 +12,8 @@ from data.validation.quality_validator import CandleQualityValidator
 from indicators.engine import TechnicalIndicatorEngine
 from ict.ict_engine import ICTEngine
 from signal_engine.signal_generator import GoldVisionSignalEngine
-from news_calendar import fetch_usd_news, active_news_shield
+from news_calendar import (
+    fetch_usd_news, active_news_shield, fetch_macro_clues)
 from ui_components import (
     inject_tw_theme, render_tw_header, render_tw_chart,
     render_tw_action_bar, render_rows_card, fmt_mtf)
@@ -36,6 +37,8 @@ inject_tw_theme(dark_mode=dark)
 
 @st.cache_data(ttl=900)
 def load_news(): return fetch_usd_news(True)
+@st.cache_data(ttl=900)
+def load_macro(): return fetch_macro_clues()
 
 @st.cache_data(ttl=60)
 def load_xau(key):
@@ -147,6 +150,13 @@ def render_terminal():
         st.caption(
             f"UTC: {card.get('timestamp_utc', '—')} | Analysis Only")
     with tn:
+        mc = load_macro()
+        if mc:
+            st.caption("Pre-News Macro Clues (5-Day US Trend)")
+            render_rows_card([
+                ("US Dollar (DXY)", mc["dxy"]),
+                ("US 10Y Yield", mc["us10y"]),
+                ("Macro Lean", mc["lean"])])
         st.caption("High-impact USD events this week (IST)")
         if not news_ev:
             st.info("No High-Impact USD events loaded yet.")
