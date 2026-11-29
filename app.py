@@ -12,6 +12,7 @@ from data.validation.quality_validator import CandleQualityValidator
 from indicators.engine import TechnicalIndicatorEngine
 from ict.ict_engine import ICTEngine
 from signal_engine.signal_generator import GoldVisionSignalEngine
+from news_calendar import fetch_usd_news, active_news_shield
 from ui_components import (
     inject_tw_theme, render_tw_header, render_tw_chart,
     render_tw_action_bar, render_rows_card, fmt_mtf)
@@ -32,6 +33,9 @@ if LOGO.is_file(): c1.image(str(LOGO), width=38)
 auto_ref = c2.toggle("Auto 60s", value=False)
 dark = c3.toggle("Dark", value=False)
 inject_tw_theme(dark_mode=dark)
+
+@st.cache_data(ttl=900)
+def load_news(): return fetch_usd_news(True)
 
 @st.cache_data(ttl=60)
 def load_xau(key):
@@ -95,11 +99,15 @@ def render_terminal():
     pct = ((cl - o0) / o0) * 100.0 if o0 else 0.0
     tag = (f"LIVE · {age_m}m ago" if age_m <= 15
            else f"CLOSED/STALE · {age_m // 60}h {age_m % 60}m ago")
+    news_ev = load_news()
+    shield = active_news_shield(news_ev, 15)
+    if shield:
+        st.warning(f"USD NEWS SHIELD: {shield['title']} ({shield['time_ist']}) — Signals paused ±15m")
     render_tw_header("XAUUSD", cl, pct,
                      card.get("direction", "WAIT"), feed=tag)
 
-    t1, t2, t3, t4 = st.tabs(
-        ["Chart", "Signal", "Indicators", "Backtest"])
+    t1, t2, tn, t3, t4 = st.tabs(
+        ["Chart", "Signal", "News", "Indicators", "Backtest"])
     with t1:
         tf = st.radio("TF", ["Line", "5m", "15m", "1H"], index=1,
                       horizontal=True, label_visibility="collapsed")
@@ -138,6 +146,17 @@ def render_terminal():
             ("Supporting", se), ("Conflicting", ce)])
         st.caption(
             f"UTC: {card.get('timestamp_utc', '—')} | Analysis Only")
+    with tn:
+        st.caption("High-impact USD events this week (IST)")
+        if not news_ev:
+            st.info("No High-Impact USD events loaded yet.")
+        for ev in news_ev:
+            render_rows_card([
+                ("Event", ev["title"]),
+                ("Time", ev["time_ist"]),
+                ("Forecast / Previous",
+                 f"{ev['forecast']} / {ev['previous']}"),
+                ("Gold Bias", ev["bias_hint"])])
     with t3:
         ind = TechnicalIndicatorEngine().analyze(m5)
         ict = ICTEngine().analyze(m5)

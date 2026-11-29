@@ -10,6 +10,7 @@ for p in (str(ROOT), str(ROOT / "smc_ict")):
 from data.normalisation.normalizer import CandleNormalizer
 from data.validation.quality_validator import CandleQualityValidator
 from signal_engine.signal_generator import GoldVisionSignalEngine
+from news_calendar import fetch_usd_news, active_news_shield
 
 def send_tg(msg: str):
     tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -62,6 +63,17 @@ def main():
     key = os.environ.get("TWELVE_DATA_API_KEY", "").strip()
     if not key:
         raise RuntimeError("Missing TWELVE_DATA_API_KEY")
+    evs = fetch_usd_news(True)
+    for ev in evs:
+        if 11 <= ev["mins_until"] <= 15:
+            send_tg(f"USD NEWS IN {ev['mins_until']}m: "
+                    f"{ev['title']}\nTime: {ev['time_ist']}\n"
+                    f"Forecast: {ev['forecast']} | Prev: {ev['previous']}\n"
+                    f"{ev['bias_hint']}")
+    sh = active_news_shield(evs, 15)
+    if sh:
+        print(f"NEWS_SHIELD_ACTIVE: {sh['title']}")
+        return
     m5, m15, h1 = fetch_xau(key)
     now_utc = pd.Timestamp.now(tz="UTC")
     eng = GoldVisionSignalEngine(min_candles=30)
