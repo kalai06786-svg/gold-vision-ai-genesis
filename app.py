@@ -37,7 +37,7 @@ src = c2.selectbox("Feed", feeds,
 dark = c3.toggle("Dark", value=False)
 inject_tw_theme(dark_mode=dark)
 
-@st.cache_data(ttl=15)
+@st.cache_data(ttl=60)
 def load_xau(name):
     norm = CandleNormalizer()
     if name.startswith("OANDA"):
@@ -71,9 +71,15 @@ def load_xau(name):
         wk = (wd == 5) | ((wd == 4) & (hr >= 22)) | ((wd == 6) & (hr < 22))
         df = df[~wk].reset_index(drop=True)
         return df[["timestamp", "Open", "High", "Low", "Close", "Volume"]]
-    m5, _ = norm.normalize(_td("5min", 1500), "TWELVEDATA", "M5")
-    m15, _ = norm.normalize(_td("15min", 500), "TWELVEDATA", "M15")
-    h1, _ = norm.normalize(_td("1h", 150), "TWELVEDATA", "H1")
+    raw5 = _td("5min", 2500)
+    def _rs(d, rl):
+        return (d.set_index("timestamp").resample(rl).agg(
+            {"Open": "first", "High": "max", "Low": "min",
+             "Close": "last", "Volume": "sum"})
+            .dropna().reset_index())
+    m5, _ = norm.normalize(raw5, "TWELVEDATA", "M5")
+    m15, _ = norm.normalize(_rs(raw5, "15min"), "TWELVEDATA", "M15")
+    h1, _ = norm.normalize(_rs(raw5, "1h"), "TWELVEDATA", "H1")
     return (m5.tail(500).reset_index(drop=True),
             m15.tail(200).reset_index(drop=True),
             h1.tail(150).reset_index(drop=True))
