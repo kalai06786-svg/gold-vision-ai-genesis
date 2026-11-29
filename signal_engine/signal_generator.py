@@ -51,6 +51,17 @@ class GoldVisionSignalEngine:
                                   ind_out["latest"].get("ATR_14"), q_out["volatility_regime"])
         fdir = mc["decision"] if (mc["decision"] == "WAIT" or risk["risk_approved"]) else "WAIT"
         frsn = mc["reason"] if fdir == mc["decision"] else "DOWNGRADED_BY_RISK_GATE"
+        if fdir in ("BUY", "SELL"):
+            cl = float(m5c["Close"].iloc[-1])
+            e20 = float(m5c["Close"].ewm(span=20, adjust=False).mean().iloc[-1])
+            atr = float(ind_out["latest"].get("ATR_14") or 0.0)
+            hi48 = float(m5c["High"].tail(48).max())
+            lo48 = float(m5c["Low"].tail(48).min())
+            pos = (cl - lo48) / max(hi48 - lo48, 1e-6)
+            if fdir == "BUY" and (pos > 0.85 or (atr > 0 and (cl - e20) > 1.5 * atr)):
+                fdir, frsn = "WAIT", "BLOCKED_OVEREXTENDED_TOP"
+            elif fdir == "SELL" and (pos < 0.15 or (atr > 0 and (e20 - cl) > 1.5 * atr)):
+                fdir, frsn = "WAIT", "BLOCKED_OVEREXTENDED_BOTTOM"
         return {"instrument": instrument, "timeframe": "M5",
                 "execution_mode": "ANALYSIS_ONLY_NO_LIVE_ORDERS",
                 "direction": fdir, "signal_state": mtf["signal_state"],
