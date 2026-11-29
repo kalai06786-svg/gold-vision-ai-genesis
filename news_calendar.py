@@ -80,7 +80,11 @@ def fetch_macro_clues():
         else:
             lean = "MIXED (Wait for Actual News)"
         return {
-            "dxy": f"{dxy:.2f} ({dp:+.2f}% 5d)",
+            "dxy": (f"{dxy:.2f} ({dp:+.2f}%) · "
+                    + ('<span style="color:#F1525B;">STRONG</span>'
+                       if dp > 0.15 else
+                       ('<span style="color:#00B578;">WEAK</span>'
+                        if dp < -0.15 else 'NEUTRAL'))),
             "us10y": f"{y10:.2f}% ({yp:+.2f}% 5d)",
             "lean": lean,
         }
