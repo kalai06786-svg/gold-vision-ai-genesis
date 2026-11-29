@@ -67,9 +67,12 @@ def load_xau(name):
             df[col] = df[k].astype(float)
         df["Volume"] = 0.0
         df["timestamp"] = pd.to_datetime(df["datetime"], utc=True)
+        wd, hr = df["timestamp"].dt.weekday, df["timestamp"].dt.hour
+        wk = (wd == 5) | ((wd == 4) & (hr >= 22)) | ((wd == 6) & (hr < 22))
+        df = df[~wk].reset_index(drop=True)
         return df[["timestamp", "Open", "High", "Low", "Close", "Volume"]]
-    m5, _ = norm.normalize(_td("5min", 500), "TWELVEDATA", "M5")
-    m15, _ = norm.normalize(_td("15min", 200), "TWELVEDATA", "M15")
+    m5, _ = norm.normalize(_td("5min", 1500), "TWELVEDATA", "M5")
+    m15, _ = norm.normalize(_td("15min", 500), "TWELVEDATA", "M15")
     h1, _ = norm.normalize(_td("1h", 150), "TWELVEDATA", "H1")
     return (m5.tail(500).reset_index(drop=True),
             m15.tail(200).reset_index(drop=True),
