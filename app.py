@@ -95,12 +95,16 @@ eng = GoldVisionSignalEngine(min_candles=30)
 eng.qv = CandleQualityValidator(min_candles=30, max_intraday_gaps=15)
 card = eng.generate(m5, m15, h1, instrument="XAUUSD",
                     reference_time=now_utc)
-rk, cl = card["risk"], float(m5["Close"].iloc[-1])
+rk = card.get("risk") or {}
+sc = card.get("scores") or {}
+bull, bear = sc.get("bull", 0.0), sc.get("bear", 0.0)
+cl = float(m5["Close"].iloc[-1])
 o0 = float(m5["Open"].iloc[0])
 pct = ((cl - o0) / o0) * 100.0 if o0 else 0.0
 tag = (f"LIVE · {age_m}m ago" if age_m <= 15
        else f"CLOSED/STALE · {age_m // 60}h {age_m % 60}m ago")
-render_tw_header("XAUUSD", cl, pct, card["direction"], feed=tag)
+render_tw_header("XAUUSD", cl, pct,
+                 card.get("direction", "WAIT"), feed=tag)
 
 t1, t2, t3, t4 = st.tabs(["Chart", "Signal", "Indicators", "Backtest"])
 with t1:
@@ -111,36 +115,38 @@ with t1:
     else:
         df_t = m5 if tf == "5m" else (m15 if tf == "15m" else h1)
         render_tw_chart(df_t, rk, mode="Candles", dark=dark)
-    render_tw_action_bar(cl, card["scores"]["bull"],
-                         card["scores"]["bear"])
-    v = rk["volatility_context"]
-    rp = (f"{rk['entry_reference'] or '—'} / "
-          f"{rk['stop_loss_reference'] or '—'} / "
-          f"{rk['take_profit_reference'] or '—'}")
+    render_tw_action_bar(cl, bull, bear)
+    v = rk.get("volatility_context") or {}
+    rp = (f"{rk.get('entry_reference') or '—'} / "
+          f"{rk.get('stop_loss_reference') or '—'} / "
+          f"{rk.get('take_profit_reference') or '—'}")
     render_rows_card([
-        ("MTF (H1/M15/M5)", fmt_mtf(card["mtf_biases"])),
-        ("Confluence (B/S)",
-         f"{card['scores']['bull']} / {card['scores']['bear']}"),
-        ("ATR-14", f"{v['atr_14']} ({v['regime']})"),
+        ("MTF (H1/M15/M5)", fmt_mtf(card.get("mtf_biases") or {})),
+        ("Confluence (B/S)", f"{bull} / {bear}"),
+        ("ATR-14",
+         f"{v.get('atr_14', '—')} ({v.get('regime', '—')})"),
         ("Entry / SL / TP", rp)])
 with t2:
     rr = (f"1:{rk['risk_reward_ratio']}"
-          if rk["risk_reward_ratio"] else "—")
-    se = ", ".join(card["supporting_evidence"]) or "—"
-    ce = ", ".join(card["conflicting_evidence"]) or "—"
+          if rk.get("risk_reward_ratio") else "—")
+    se = ", ".join(card.get("supporting_evidence") or []) or "—"
+    ce = ", ".join(card.get("conflicting_evidence") or []) or "—"
+    dec = (f"{card.get('direction', 'WAIT')} "
+           f"({card.get('signal_state', 'STALE')})")
     render_rows_card([
-        ("Decision", f"{card['direction']} ({card['signal_state']})"),
-        ("Reason", card["reason"]),
+        ("Decision", dec),
+        ("Reason", card.get("reason", "—")),
         ("Risk / Reward", rr),
-        ("Invalidation", rk["invalidation_condition"]),
+        ("Invalidation", rk.get("invalidation_condition", "—")),
         ("Supporting", se), ("Conflicting", ce)])
-    st.caption(f"UTC: {card['timestamp_utc']} | Analysis Only")
+    st.caption(
+        f"UTC: {card.get('timestamp_utc', '—')} | Analysis Only")
 with t3:
     ind = TechnicalIndicatorEngine().analyze(m5)
     ict = ICTEngine().analyze(m5)
     rows = [(k, str(val)) for k, val in ind["latest"].items()]
     rows += [("ICT Zone", f"{ict['zone']} ({ict['session']})"),
-             ("Regime", card["market_regime"])]
+             ("Regime", card.get("market_regime", "—"))]
     render_rows_card(rows)
 with t4:
     st.caption("Chronological M5 backtest (SL-first).")
