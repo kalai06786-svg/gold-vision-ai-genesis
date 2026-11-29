@@ -9,8 +9,8 @@ def _bias_hint(title: str, forecast: str) -> str:
     t = title.lower()
     f = forecast.strip() if forecast else "Forecast"
     if any(k in t for k in INV_KW):
-        return f"Actual > {f} -> Gold BULLISH | < {f} -> BEARISH"
-    return f"Actual > {f} -> Gold BEARISH | < {f} -> BULLISH"
+        return f"Above {f} = Gold UP | Below {f} = Gold DOWN"
+    return f"Above {f} = Gold DOWN | Below {f} = Gold UP"
 
 def fetch_usd_news(high_only: bool = True):
     try:
