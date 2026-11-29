@@ -102,7 +102,8 @@ def fmt_mtf(b):
         return f'<span style="color:{c};">{v}</span>'
     return f"{t('H1')} / {t('M15')} / {t('M5')}"
 
-def render_tw_chart(df, risk=None, mode="Candles", dark=False):
+def render_tw_chart(df, risk=None, mode="Candles", dark=False,
+                    ws_key="", tf_sec=300):
     w = (df.tail(300).drop_duplicates(subset=["timestamp"])
          .sort_values("timestamp").reset_index(drop=True))
     ts = [int(t.timestamp()) for t in w["timestamp"]]
@@ -143,18 +144,21 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False):
         f'z-index:9;font:600 11px sans-serif;display:flex;'
         f'gap:8px;background:{bg}CC;padding:2px 6px;'
         f'border-radius:4px;">'
-        f'<span style="color:#9C27B0;">MA5:{m5.iloc[-1]:.2f}'
-        f'</span>'
-        f'<span style="color:#00BCD4;">MA10:{m10.iloc[-1]:.2f}'
-        f'</span>'
-        f'<span style="color:#FF9800;">MA30:{m30.iloc[-1]:.2f}'
-        f'</span></div>')
+        f'<span style="color:#9C27B0;">MA5:{m5.iloc[-1]:.2f}</span>'
+        f'<span style="color:#00BCD4;">MA10:{m10.iloc[-1]:.2f}</span>'
+        f'<span style="color:#FF9800;">MA30:{m30.iloc[-1]:.2f}</span>'
+        f'</div>')
+    ws_dot = (
+        f'<div id="wsd" style="position:absolute;top:8px;right:62px;'
+        f'z-index:9;font:700 10px sans-serif;color:#707A8A;'
+        f'background:{bg}CC;padding:2px 6px;border-radius:99px;">'
+        f'● STREAM</div>') if ws_key else ""
     url = ("https://unpkg.com/lightweight-charts@4.2.0/dist/"
            "lightweight-charts.standalone.production.js")
     html = f"""<div style="position:relative;height:395px;
  background:{bg};border:1px solid {bd};border-radius:12px;">
- {lg}<div id="twc" style="width:100%;height:395px;"></div></div>
- <script src="{url}"></script><script>
+ {lg}{ws_dot}<div id="twc" style="width:100%;height:395px;"></div>
+ </div><script src="{url}"></script><script>
  const el=document.getElementById('twc');
  const ch=LightweightCharts.createChart(el,{{
   width:el.clientWidth,height:395,
@@ -164,7 +168,7 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False):
   handleScroll:true,handleScale:true}});
  const isL={json.dumps(is_l)}, cd={json.dumps(cd)},
   ld={json.dumps(ld)}, ls={json.dumps(ls)};
- let s;
+ let s, lastC=cd.length?cd[cd.length-1]:null;
  if(isL){{s=ch.addAreaSeries({{lineColor:'#00B578',lineWidth:2,
   topColor:'rgba(0,181,120,0.28)',
   bottomColor:'rgba(0,181,120,0)'}});s.setData(ld);}}
@@ -184,6 +188,35 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False):
   from:Math.max(0,n-48),to:n+3}});
  new ResizeObserver(()=>ch.applyOptions({{
   width:el.clientWidth}})).observe(el);
+ const wk={json.dumps(ws_key)}, step={int(tf_sec)};
+ if(wk){{
+  const dot=document.getElementById('wsd');
+  const ws=new WebSocket(
+   'wss://ws.twelvedata.com/v1/quotes/price?apikey='+wk);
+  ws.onopen=()=>{{
+   ws.send(JSON.stringify({{action:'subscribe',
+    params:{{symbols:'XAU/USD'}}}}));
+   if(dot){{dot.style.color='#00B578';dot.textContent='● LIVE WS';}}
+  }};
+  ws.onmessage=(ev)=>{{
+   const d=JSON.parse(ev.data);
+   if(d.event!=='price'||!d.price) return;
+   const px=parseFloat(d.price);
+   const t=Math.floor((d.timestamp||Date.now()/1000)/step)*step;
+   if(isL){{s.update({{time:t,value:px}});}}
+   else{{
+    if(!lastC||t>lastC.time){{
+     lastC={{time:t,open:px,high:px,low:px,close:px}};
+    }}else{{
+     lastC={{time:lastC.time,open:lastC.open,
+      high:Math.max(lastC.high,px),
+      low:Math.min(lastC.low,px),close:px}};
+    }}
+    s.update(lastC);
+   }}
+  }};
+  ws.onerror=()=>{{if(dot) dot.textContent='○ WS OFF';}};
+ }}
  </script>"""
     components.html(html, height=402)
 

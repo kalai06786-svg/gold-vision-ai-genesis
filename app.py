@@ -103,11 +103,15 @@ def render_terminal():
     with t1:
         tf = st.radio("TF", ["Line", "5m", "15m", "1H"], index=1,
                       horizontal=True, label_visibility="collapsed")
+        tf_s = (300 if tf in ("Line", "5m")
+                else (900 if tf == "15m" else 3600))
         if tf == "Line":
-            render_tw_chart(m5, rk, mode="Line", dark=dark)
+            render_tw_chart(m5, rk, mode="Line", dark=dark,
+                            ws_key=td_key, tf_sec=300)
         else:
             df_t = m5 if tf == "5m" else (m15 if tf == "15m" else h1)
-            render_tw_chart(df_t, rk, mode="Candles", dark=dark)
+            render_tw_chart(df_t, rk, mode="Candles", dark=dark,
+                            ws_key=td_key, tf_sec=tf_s)
         render_tw_action_bar(cl, bull, bear)
         v = rk.get("volatility_context") or {}
         rp = (f"{rk.get('entry_reference') or '—'} / "
