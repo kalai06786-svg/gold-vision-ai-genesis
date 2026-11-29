@@ -57,6 +57,21 @@ def render_tw_header(sym, close, pct, sig, feed=""):
     ar = "▲" if pct >= 0 else "▼"
     sc = ("#00B578" if sig == "BUY"
           else ("#F1525B" if sig == "SELL" else "#F59E0B"))
+    bull_svg = (
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="#00B578">'
+        '<path d="M4 3c0 3 1.5 5.2 4 6.2L6.5 13 9 20h6l2.5-7L16 9.2'
+        'c2.5-1 4-3.2 4-6.2-1.8 2.2-3.8 3.2-6 3.5h-4C7.8 6.2 5.8 5.2'
+        ' 4 3zm5.5 9a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm5 0'
+        'a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg>')
+    bear_svg = (
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="#F1525B">'
+        '<path d="M6.5 4A3.5 3.5 0 0 0 3 7.5c0 1.2.6 2.2 1.5 2.8A7.5'
+        ' 7.5 0 0 0 12 20a7.5 7.5 0 0 0 7.5-9.7A3.5 3.5 0 1 0 14.8 6'
+        'a7.6 7.6 0 0 0-5.6 0A3.5 3.5 0 0 0 6.5 4zM9.2 11a1.1 1.1 0'
+        ' 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2zm5.6 0a1.1 1.1 0 1 1 0 2.2'
+        ' 1.1 1.1 0 0 1 0-2.2zM12 14.2c1.2 0 2.2.7 2.2 1.6S13.2 17.5'
+        ' 12 17.5s-2.2-.8-2.2-1.7.9-1.6 2.2-1.6z"/></svg>')
+    ico = bull_svg if sig == "BUY" else (bear_svg if sig == "SELL" else "")
     sb = f'<span class="tw-sub">{feed}</span>' if feed else ""
     st.markdown(
         f'<div class="tw-hdr"><div>'
@@ -64,8 +79,9 @@ def render_tw_header(sym, close, pct, sig, feed=""):
         f'<div><span class="tw-px">{close:,.2f}</span>'
         f'<span class="tw-pct" style="color:{pc};">'
         f'{ar} {pct:+.2f}%</span></div></div>'
-        f'<span class="tw-sig" style="background:{sc}1F;'
-        f'color:{sc};border:1px solid {sc}55;">{sig}</span>'
+        f'<span class="tw-sig" style="display:inline-flex;'
+        f'align-items:center;gap:6px;background:{sc}1F;'
+        f'color:{sc};border:1px solid {sc}55;">{ico}{sig}</span>'
         f'</div>', unsafe_allow_html=True)
 
 def render_tw_action_bar(close, bull, bear, sp=0.25):
@@ -149,7 +165,7 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
         f'<span style="color:#FF9800;">MA30:{m30.iloc[-1]:.2f}</span>'
         f'</div>')
     ws_dot = (
-        f'<div id="wsd" style="position:absolute;top:8px;right:62px;'
+        f'<div id="wsd" style="position:absolute;top:28px;left:10px;'
         f'z-index:9;font:700 10px sans-serif;color:#707A8A;'
         f'background:{bg}CC;padding:2px 6px;border-radius:99px;">'
         f'● STREAM</div>') if ws_key else ""
