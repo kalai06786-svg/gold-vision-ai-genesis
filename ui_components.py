@@ -47,6 +47,9 @@ div[role="radiogroup"]{{background:{tb};border:1px solid {bd};
  border-radius:10px;padding:4px 6px;gap:4px;}}
 div.stButton>button[kind="primary"]{{background:#00B578;
  color:#FFF;border:none;border-radius:10px;font-weight:700;}}
+div[role="radiogroup"] p, div[role="radiogroup"] label, div[data-testid="stToggle"] p{{color:{tx}!important;font-weight:700!important;}}
+.stTabs button[data-baseweb="tab"] p{{color:{mu}!important;font-weight:700!important;}}
+.stTabs button[aria-selected="true"] p{{color:#00B578!important;}}
 </style>""", unsafe_allow_html=True)
 
 def render_tw_header(sym, close, pct, sig, feed=""):
