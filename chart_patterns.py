@@ -124,6 +124,28 @@ def _cup_handle(c, atr):
     return out
 
 
+def _candles(o, h, l, c, atr):
+    out = []
+    if len(c) < 3:
+        return out
+    o1, c1 = o[-2], c[-2]
+    o2, h2, l2, c2 = o[-1], h[-1], l[-1], c[-1]
+    body = abs(c2 - o2)
+    up_w, lo_w = h2 - max(o2, c2), min(o2, c2) - l2
+    if (c1 < o1 and c2 > o2 and o2 <= c1 and c2 >= o1
+            and body >= 0.3 * atr):
+        out.append(("Bullish Engulfing", "BULLISH"))
+    elif (c1 > o1 and c2 < o2 and o2 >= c1 and c2 <= o1
+            and body >= 0.3 * atr):
+        out.append(("Bearish Engulfing", "BEARISH"))
+    ref = max(body, 0.05 * atr)
+    if lo_w >= 2.0 * ref and lo_w >= 0.4 * atr and up_w <= 0.3 * lo_w:
+        out.append(("Hammer", "BULLISH"))
+    elif up_w >= 2.0 * ref and up_w >= 0.4 * atr and lo_w <= 0.3 * up_w:
+        out.append(("Shooting Star", "BEARISH"))
+    return out
+
+
 class ChartPatternEngine:
     """Detects 12 major chart patterns on closed candles."""
 
@@ -132,6 +154,7 @@ class ChartPatternEngine:
             return {"patterns": [], "bias": "NEUTRAL",
                     "summary": "None detected"}
         w = df.tail(80).reset_index(drop=True)
+        o = w["Open"].to_numpy(dtype=float)
         h = w["High"].to_numpy(dtype=float)
         l = w["Low"].to_numpy(dtype=float)
         c = w["Close"].to_numpy(dtype=float)
@@ -141,7 +164,8 @@ class ChartPatternEngine:
         found = (_flag_pennant(c, h, l, atr)
                  + _tops_bottoms(hi, lo, c, atr)
                  + _tri_wedge_box(hi, lo, c, atr)
-                 + _cup_handle(c, atr))
+                 + _cup_handle(c, atr)
+                 + _candles(o, h, l, c, atr))
         b = sum(1 for _, d in found if d == "BULLISH")
         s = sum(1 for _, d in found if d == "BEARISH")
         bias = ("BULLISH" if b > s
