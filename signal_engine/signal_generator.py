@@ -9,6 +9,7 @@ from quantitative.quant_engine import QuantitativeEngine
 from confluence.confluence_engine import ConfluenceEngine
 from confluence.master_confluence import MasterConfluenceEngine
 from risk_management.risk_engine import RiskManagementEngine
+from chart_patterns import ChartPatternEngine
 
 
 class GoldVisionSignalEngine:
@@ -20,6 +21,7 @@ class GoldVisionSignalEngine:
         self.core_conf = ConfluenceEngine()
         self.master_conf = MasterConfluenceEngine()
         self.risk = RiskManagementEngine()
+        self.pat = ChartPatternEngine()
 
     def generate(self, m5_df, m15_df=None, h1_df=None, ml_out=None,
                  reference_time=None, max_age_minutes=15, instrument="XAUUSD"):
@@ -44,9 +46,10 @@ class GoldVisionSignalEngine:
         core_out = self.core_conf.analyze(core_in)
         ind_out, ict_out = self.ind.analyze(m5c), self.ict.analyze(m5c, smc)
         q_out = self.quant.analyze(m5c)
+        pat_out = self.pat.analyze(m5c)
         mc = self.master_conf.evaluate(core_out, mtf=mtf, ict=ict_out, ind=ind_out,
                                        quant=q_out, ml=ml_out, safety=safe,
-                                       timestamp_utc=mtf["as_of_utc"])
+                                       timestamp_utc=mtf["as_of_utc"], patterns=pat_out)
         risk = self.risk.evaluate(mc["decision"], float(m5c["Close"].iloc[-1]),
                                   ind_out["latest"].get("ATR_14"), q_out["volatility_regime"])
         fdir = mc["decision"] if (mc["decision"] == "WAIT" or risk["risk_approved"]) else "WAIT"
@@ -70,4 +73,4 @@ class GoldVisionSignalEngine:
                 "risk": risk, "supporting_evidence": mc["supporting_evidence"],
                 "conflicting_evidence": mc["conflicting_evidence"],
                 "ml_probability": ml_out.get("calibrated_probability") if isinstance(ml_out, dict) else None,
-                "mtf_biases": mtf["biases"], "market_regime": q_out["market_regime"], "safety": safe}
+                "mtf_biases": mtf["biases"], "market_regime": q_out["market_regime"], "patterns": pat_out, "safety": safe}

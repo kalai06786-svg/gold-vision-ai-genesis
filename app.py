@@ -143,6 +143,7 @@ def render_terminal():
                f"({card.get('signal_state', 'STALE')})")
         render_rows_card([
             ("Decision", dec),
+            ("Chart Patterns", (card.get("patterns") or {}).get("summary", "None detected")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
             ("Invalidation", rk.get("invalidation_condition", "—")),
