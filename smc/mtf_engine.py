@@ -54,7 +54,7 @@ class MultiTimeframeEngine:
         r_h1 = self.smc.analyze(h1_c) if not h1_c.empty else None
         biases = {"H1": self._bias(r_h1), "M15": self._bias(r_m15),
                   "M5": self._bias(r_m5)}
-        vals = set(biases.values())
+        vals = {biases["M15"], biases["M5"]}
         if vals == {"BULLISH"}:
             align = "ALIGNED_BULLISH"
         elif vals == {"BEARISH"}:
