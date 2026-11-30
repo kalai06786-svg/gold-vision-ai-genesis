@@ -1,7 +1,7 @@
 """Master Multi-Layer Confluence Coordinator (default = WAIT)."""
 
 WEIGHTS = {"CORE_SMC": 3.0, "MTF": 2.0, "ICT": 1.5,
-           "INDICATORS": 1.0, "QUANT": 1.0, "ML": 1.0, "PATTERNS": 1.5}
+           "INDICATORS": 1.0, "QUANT": 1.0, "ML": 1.0, "PATTERNS": 1.5, "SR": 1.5}
 
 
 class MasterConfluenceEngine:
@@ -12,7 +12,7 @@ class MasterConfluenceEngine:
         self.weights = dict(WEIGHTS)
 
     def evaluate(self, core_smc, mtf=None, ict=None, ind=None,
-                 quant=None, ml=None, safety=None, timestamp_utc=None, patterns=None):
+                 quant=None, ml=None, safety=None, timestamp_utc=None, patterns=None, sr=None):
         if not isinstance(core_smc, dict):
             raise ValueError("core_smc must be a dict")
         sup, conf, bull, bear = [], [], 0.0, 0.0
@@ -71,6 +71,12 @@ class MasterConfluenceEngine:
             elif pb == 'BEARISH':
                 bear += WEIGHTS['PATTERNS']
                 sup.append('PATTERNS:BEAR')
+        if isinstance(sr, dict):
+            sb = sr.get('bias')
+            if sb == 'BULLISH':
+                bull += WEIGHTS['SR']; sup.append('SR:SUPPORT')
+            elif sb == 'BEARISH':
+                bear += WEIGHTS['SR']; sup.append('SR:RESISTANCE')
         if bull > 0 and bear > 0:
             conf.append(f"OPPOSING:bull={bull},bear={bear}")
         if bull >= self.min_score and (bull - bear) >= self.min_margin:

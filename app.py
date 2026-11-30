@@ -118,11 +118,11 @@ def render_terminal():
                 else (900 if tf == "15m" else 3600))
         if tf == "Line":
             render_tw_chart(m5, rk, mode="Line", dark=dark,
-                            ws_key=td_key, tf_sec=300)
+                            ws_key=td_key, tf_sec=300, sr=card.get("sr"))
         else:
             df_t = m5 if tf == "5m" else (m15 if tf == "15m" else h1)
             render_tw_chart(df_t, rk, mode="Candles", dark=dark,
-                            ws_key=td_key, tf_sec=tf_s)
+                            ws_key=td_key, tf_sec=tf_s, sr=card.get("sr"))
         render_tw_action_bar(cl, bull, bear)
         v = rk.get("volatility_context") or {}
         rp = (f"{rk.get('entry_reference') or '—'} / "
@@ -144,6 +144,7 @@ def render_terminal():
         render_rows_card([
             ("Decision", dec),
             ("Chart Patterns", (card.get("patterns") or {}).get("summary", "None detected")),
+            ("Support / Resistance", (card.get("sr") or {}).get("summary", "—")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
             ("Invalidation", rk.get("invalidation_condition", "—")),

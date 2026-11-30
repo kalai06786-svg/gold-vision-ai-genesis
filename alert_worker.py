@@ -98,6 +98,7 @@ def main():
             f"Score B/S: {sc.get('bull')}/{sc.get('bear')}\n"
             f"MTF: {b.get('H1')}/{b.get('M15')}/{b.get('M5')}\n"
             f"Patterns: {(card.get('patterns') or {}).get('summary', 'None')}\n"
+            f"S/R: {(card.get('sr') or {}).get('summary', '—')}\n"
             f"UTC: {card.get('timestamp_utc')}\n"
             f"Analysis Only — No Live Orders"
         )

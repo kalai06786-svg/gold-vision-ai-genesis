@@ -119,7 +119,7 @@ def fmt_mtf(b):
     return f"{t('H1')} / {t('M15')} / {t('M5')}"
 
 def render_tw_chart(df, risk=None, mode="Candles", dark=False,
-                    ws_key="", tf_sec=300):
+                    ws_key="", tf_sec=300, sr=None):
     w = (df.tail(300).drop_duplicates(subset=["timestamp"])
          .sort_values("timestamp").reset_index(drop=True))
     ts = [int(t.timestamp()) for t in w["timestamp"]]
@@ -150,6 +150,13 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
             if risk.get(k):
                 ls.append({"price": float(risk[k]),
                            "color": col, "title": lb})
+    if sr:
+        if sr.get("support"):
+            ls.append({"price": float(sr["support"]),
+                       "color": "#00B578", "title": "SUP"})
+        if sr.get("resistance"):
+            ls.append({"price": float(sr["resistance"]),
+                       "color": "#F1525B", "title": "RES"})
     bg = "#12161F" if dark else "#FFFFFF"
     tx = "#9CA3AF" if dark else "#707A8A"
     gd = "#1D2432" if dark else "#F1F3F6"
