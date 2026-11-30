@@ -147,6 +147,7 @@ def render_terminal():
             ("Support / Resistance", (card.get("sr") or {}).get("summary", "—")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
+            ("TP1 / TP2 / TP3", rk.get("tp_summary", "—")),
             ("Invalidation", rk.get("invalidation_condition", "—")),
             ("Supporting", se), ("Conflicting", ce)])
         st.caption(

@@ -31,6 +31,19 @@ class GoldVisionSignalEngine:
         f_rep = self.fe.check(m5_df, max_age_minutes, reference_time)
         safe = self.gate.evaluate(q_rep, f_rep)
         if not safe["allow_analysis"]:
+            en = risk.get("entry_reference")
+            sl = risk.get("stop_loss_reference")
+            if fdir in ("BUY", "SELL") and en and sl:
+                d = abs(float(en) - float(sl))
+                sg = 1.0 if fdir == "BUY" else -1.0
+                sc = max(mc["bull_score"], mc["bear_score"])
+                t1 = round(float(en) + sg * 1.2 * d, 2)
+                t2 = round(float(en) + sg * 2.0 * d, 2)
+                t3 = round(float(en) + sg * 3.0 * d, 2)
+                tr = ("Strong" if sc >= 7.5 else
+                      ("Good" if sc >= 6.0 else "Standard"))
+                risk["tp1"], risk["tp2"], risk["tp3"] = t1, t2, t3
+                risk["tp_summary"] = f"{t1} / {t2} / {t3} ({tr})"
             return {"instrument": instrument, "timeframe": "M5",
                     "execution_mode": "ANALYSIS_ONLY_NO_LIVE_ORDERS",
                     "direction": "WAIT", "signal_state": "BLOCKED",

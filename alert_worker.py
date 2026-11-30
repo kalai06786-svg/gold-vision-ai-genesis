@@ -94,6 +94,7 @@ def main():
             f"Entry: {rk.get('entry_reference')} | "
             f"SL: {rk.get('stop_loss_reference')} | "
             f"TP: {rk.get('take_profit_reference')}\n"
+            f"TP1/2/3: {rk.get('tp_summary', '—')}\n"
             f"R:R 1:{rk.get('risk_reward_ratio')} | "
             f"Score B/S: {sc.get('bull')}/{sc.get('bear')}\n"
             f"MTF: {b.get('H1')}/{b.get('M15')}/{b.get('M5')}\n"
