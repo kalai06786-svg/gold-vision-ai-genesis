@@ -14,6 +14,23 @@ def _cluster(vals, tol):
     return zones
 
 
+def _retest(h, l, c, lvls, atr):
+    if len(c) < 14:
+        return None, None
+    for lv in lvls:
+        was_lo = np.min(c[-12:-3]) < lv - 0.1 * atr
+        brk_up = np.max(c[-10:-1]) > lv + 0.1 * atr
+        tch_up = l[-1] <= lv + 0.35 * atr and c[-1] > lv
+        if was_lo and brk_up and tch_up and c[-1] >= c[-2]:
+            return "BULLISH", "Breakout Retest (UP)"
+        was_hi = np.max(c[-12:-3]) > lv + 0.1 * atr
+        brk_dn = np.min(c[-10:-1]) < lv - 0.1 * atr
+        tch_dn = h[-1] >= lv - 0.35 * atr and c[-1] < lv
+        if was_hi and brk_dn and tch_dn and c[-1] <= c[-2]:
+            return "BEARISH", "Breakdown Retest (DOWN)"
+    return None, None
+
+
 class SupportResistanceEngine:
     """Finds nearest Support & Resistance levels and bias."""
 
@@ -40,8 +57,13 @@ class SupportResistanceEngine:
         hi_z = [z for z in rz if z[0] >= px - 0.3 * atr]
         sup = round(max(lo_z)[0], 2) if lo_z else None
         res = round(min(hi_z)[0], 2) if hi_z else None
-        bias, zone = "NEUTRAL", "Mid-Range"
-        if sup and abs(px - sup) <= 0.6 * atr and c[-1] >= c[-2]:
+        lvls = [z[0] for z in rz + sz]
+        rb, rz_t = _retest(h, l, c, lvls, atr)
+        bias = rb or "NEUTRAL"
+        zone = rz_t or "Mid-Range"
+        if rb:
+            pass
+        elif sup and abs(px - sup) <= 0.6 * atr and c[-1] >= c[-2]:
             bias, zone = "BULLISH", "Near Support (UP)"
         elif res and abs(res - px) <= 0.6 * atr and c[-1] <= c[-2]:
             bias, zone = "BEARISH", "Near Resistance (DOWN)"
