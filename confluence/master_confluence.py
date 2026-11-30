@@ -5,7 +5,7 @@ WEIGHTS = {"CORE_SMC": 3.0, "MTF": 2.0, "ICT": 1.5,
 
 
 class MasterConfluenceEngine:
-    def __init__(self, min_score=4.5, min_margin=2.5):
+    def __init__(self, min_score=5.5, min_margin=2.5):
         if min_score <= 0 or min_margin <= 0:
             raise ValueError("Thresholds must be > 0")
         self.min_score, self.min_margin = float(min_score), float(min_margin)
@@ -27,7 +27,7 @@ class MasterConfluenceEngine:
             conf.append("SAFETY_BLOCKED"); return out("WAIT", "DATA_SAFETY_BLOCKED")
         c_sig = str(core_smc.get("signal", "WAIT")).upper()
         c_rsn = str(core_smc.get("reason", "")).upper()
-        if "AMBIGU" in c_rsn or "CONFLICT" in c_rsn:
+        if ("AMBIGU" in c_rsn and "UNAMBIGU" not in c_rsn) or "CONFLICT" in c_rsn:
             conf.append(f"CORE_SMC:{c_rsn}"); return out("WAIT", f"CORE_{c_rsn}")
         if c_sig == "BUY": bull += WEIGHTS["CORE_SMC"]; sup.append("CORE_SMC:BUY")
         elif c_sig == "SELL": bear += WEIGHTS["CORE_SMC"]; sup.append("CORE_SMC:SELL")
