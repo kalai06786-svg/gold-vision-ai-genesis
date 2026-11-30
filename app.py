@@ -31,7 +31,7 @@ def _sec(k):
 td_key = _sec("TWELVE_DATA_API_KEY")
 c1, c2, c3 = st.columns([1, 3, 2])
 if LOGO.is_file(): c1.image(str(LOGO), width=38)
-auto_ref = c2.toggle("Auto 60s", value=False)
+auto_ref = c2.toggle("Auto 30s", value=False)
 dark = c3.toggle("Dark", value=False)
 inject_tw_theme(dark_mode=dark)
 
@@ -40,7 +40,7 @@ def load_news(): return fetch_usd_news(True)
 @st.cache_data(ttl=900)
 def load_macro(): return fetch_macro_clues()
 
-@st.cache_data(ttl=60)
+@st.cache_data(ttl=30)
 def load_xau(key):
     if not key:
         raise RuntimeError(
@@ -184,6 +184,6 @@ def render_terminal():
             ("M15 / H1 Bars", f"{len(m15)} / {len(h1)}")])
 
 if auto_ref and hasattr(st, "fragment"):
-    st.fragment(run_every=60)(render_terminal)()
+    st.fragment(run_every=30)(render_terminal)()
 else:
     render_terminal()

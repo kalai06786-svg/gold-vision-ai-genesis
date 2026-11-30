@@ -153,19 +153,24 @@ class ChartPatternEngine:
         if df is None or len(df) < 30:
             return {"patterns": [], "bias": "NEUTRAL",
                     "summary": "None detected"}
-        w = df.tail(80).reset_index(drop=True)
-        o = w["Open"].to_numpy(dtype=float)
-        h = w["High"].to_numpy(dtype=float)
-        l = w["Low"].to_numpy(dtype=float)
-        c = w["Close"].to_numpy(dtype=float)
-        tr = np.maximum(h[1:] - l[1:], np.abs(h[1:] - c[:-1]))
-        atr = max(float(np.mean(tr[-14:])), 0.1)
-        hi, lo = _swings(h, l, w=3)
-        found = (_flag_pennant(c, h, l, atr)
-                 + _tops_bottoms(hi, lo, c, atr)
-                 + _tri_wedge_box(hi, lo, c, atr)
-                 + _cup_handle(c, atr)
-                 + _candles(o, h, l, c, atr))
+        found = []
+        for k in range(6):
+            sub = df if k == 0 else df.iloc[:-k]
+            if len(sub) < 30: break
+            w = sub.tail(80).reset_index(drop=True)
+            o = w["Open"].to_numpy(dtype=float)
+            h = w["High"].to_numpy(dtype=float)
+            l = w["Low"].to_numpy(dtype=float)
+            c = w["Close"].to_numpy(dtype=float)
+            tr = np.maximum(h[1:] - l[1:], np.abs(h[1:] - c[:-1]))
+            atr = max(float(np.mean(tr[-14:])), 0.1)
+            hi, lo = _swings(h, l, w=3)
+            found = (_flag_pennant(c, h, l, atr)
+                     + _tops_bottoms(hi, lo, c, atr)
+                     + _tri_wedge_box(hi, lo, c, atr)
+                     + _cup_handle(c, atr)
+                     + _candles(o, h, l, c, atr))
+            if found: break
         b = sum(1 for _, d in found if d == "BULLISH")
         s = sum(1 for _, d in found if d == "BEARISH")
         bias = ("BULLISH" if b > s

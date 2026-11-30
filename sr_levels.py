@@ -39,7 +39,7 @@ class SupportResistanceEngine:
             return {"support": None, "resistance": None,
                     "bias": "NEUTRAL", "zone": "No levels",
                     "summary": "—"}
-        w = df.tail(120).reset_index(drop=True)
+        w = df.tail(300).reset_index(drop=True)
         h = w["High"].to_numpy(dtype=float)
         l = w["Low"].to_numpy(dtype=float)
         c = w["Close"].to_numpy(dtype=float)
@@ -51,10 +51,10 @@ class SupportResistanceEngine:
                 hi.append(float(h[i]))
             if l[i] <= np.min(l[i - 3:i + 4]):
                 lo.append(float(l[i]))
-        rz, sz = _cluster(hi, 0.7 * atr), _cluster(lo, 0.7 * atr)
+        rz, sz = _cluster(hi, 2.5), _cluster(lo, 2.5)
         px = float(c[-1])
-        lo_z = [z for z in sz if z[0] <= px + 0.3 * atr]
-        hi_z = [z for z in rz if z[0] >= px - 0.3 * atr]
+        lo_z = [z for z in sz if z[0] < px]
+        hi_z = [z for z in rz if z[0] > px]
         sup = round(max(lo_z)[0], 2) if lo_z else None
         res = round(min(hi_z)[0], 2) if hi_z else None
         lvls = [z[0] for z in rz + sz]
