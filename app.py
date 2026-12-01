@@ -17,6 +17,7 @@ from news_calendar import (
 from ui_components import (
     inject_tw_theme, render_tw_header, render_tw_chart,
     render_tw_action_bar, render_rows_card, fmt_mtf)
+from signal_tracker import (record_signal, update_signals, summarize_signals, render_signals_tab)
 
 LOGO = ROOT / "logo.png"
 st.set_page_config(
@@ -94,6 +95,10 @@ def render_terminal():
                                     max_intraday_gaps=15)
     card = eng.generate(m5, m15, h1, instrument="XAUUSD",
                         reference_time=now_utc)
+    record_signal(card)
+    px_now = float(m5["Close"].iloc[-1])
+    sig_i = update_signals(m5, px_now, now_utc)
+    sig_s = summarize_signals(sig_i)
     rk = card.get("risk") or {}
     sc = card.get("scores") or {}
     bull, bear = sc.get("bull", 0.0), sc.get("bear", 0.0)
@@ -109,8 +114,8 @@ def render_terminal():
     render_tw_header("XAUUSD", cl, pct,
                      card.get("direction", "WAIT"), feed=tag)
 
-    t1, t2, tn, t3, t4 = st.tabs(
-        ["Chart", "Signal", "News", "Indicators", "Backtest"])
+    t1, t2, tn, t3, t4, t5 = st.tabs(
+        ["Chart", "Signal", "News", "Indicators", "Backtest", "Signals"])
     with t1:
         tf = st.radio("TF", ["Line", "5m", "15m", "1H"], index=1,
                       horizontal=True, label_visibility="collapsed")
@@ -182,6 +187,9 @@ def render_terminal():
         render_rows_card([
             ("M5 Bars", str(len(m5))),
             ("M15 / H1 Bars", f"{len(m15)} / {len(h1)}")])
+
+    with t5:
+        render_signals_tab(st, render_rows_card, sig_s)
 
 if auto_ref and hasattr(st, "fragment"):
     st.fragment(run_every=30)(render_terminal)()
