@@ -95,7 +95,7 @@ def render_terminal():
                                     max_intraday_gaps=15)
     card = eng.generate(m5, m15, h1, instrument="XAUUSD",
                         reference_time=now_utc)
-    record_signal(card)
+    record_signal(card, now_utc)
     px_now = float(m5["Close"].iloc[-1])
     sig_i = update_signals(m5, px_now, now_utc)
     sig_s = summarize_signals(sig_i)
