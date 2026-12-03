@@ -32,6 +32,18 @@ def save_signals(items):
     DIR.mkdir(parents=True, exist_ok=True)
     LOG.write_text(json.dumps(items[-100:], indent=2))
 
+def close_manual(sid, mode):
+    items = load_signals()
+    now_u = pd.Timestamp.now(tz="UTC").isoformat()
+    for it in items:
+        if it.get("id") != sid or it.get("status") != "RUNNING":
+            continue
+        ex = float(it["sl"] if mode == "SL" else it["tp1"])
+        st_t = "LOSS (SL)" if mode == "SL" else "WIN (TP1)"
+        _close(it, st_t, ex, now_u,
+               float(it["entry"]), it["direction"])
+        save_signals(items); return
+
 def clear_signals(): save_signals([])
 
 def record_signal(card, now_utc=None):
@@ -134,6 +146,12 @@ def render_signals_tab(st, render_card, sig_s):
             ("Running Time", r.get("run_time", "0m")),
             ("Entry / Live P/L", f"{r['entry']} / {lp:+.2f} pts"),
             ("SL / TP1 / TP2", lv)])
+        b1, b2 = st.columns(2)
+        rid = r["id"]
+        if b1.button("Close Loss (SL)", key=f"sl_{rid}"):
+            close_manual(rid, "SL"); st.rerun()
+        if b2.button("Close Win (TP1)", key=f"tp_{rid}"):
+            close_manual(rid, "TP1"); st.rerun()
     st.caption("Given Signals History (IST)")
     if not sig_s["history"]:
         st.info("No closed signals yet.")
