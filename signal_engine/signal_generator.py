@@ -78,6 +78,8 @@ class GoldVisionSignalEngine:
                 fdir, frsn = "WAIT", "BLOCKED_EXTREME_SPIKE_TOP"
             elif fdir == "SELL" and (e20 - cl) > 3.0 * atr:
                 fdir, frsn = "WAIT", "BLOCKED_EXTREME_SPIKE_BOTTOM"
+            if fdir == "WAIT":
+                risk = self.risk.evaluate("WAIT", None, None)
         en = risk.get("entry_reference")
         sl = risk.get("stop_loss_reference")
         if fdir in ("BUY", "SELL") and en and sl:
@@ -86,11 +88,10 @@ class GoldVisionSignalEngine:
             sc = max(mc["bull_score"], mc["bear_score"])
             t1 = round(float(en) + sg * 1.2 * d, 2)
             t2 = round(float(en) + sg * 2.0 * d, 2)
-            t3 = round(float(en) + sg * 3.0 * d, 2)
             tr = ("Strong" if sc >= 7.5 else
                   ("Good" if sc >= 6.0 else "Standard"))
-            risk["tp1"], risk["tp2"], risk["tp3"] = t1, t2, t3
-            risk["tp_summary"] = f"{t1} / {t2} / {t3} ({tr})"
+            risk["tp1"], risk["tp2"] = t1, t2
+            risk["tp_summary"] = f"{t1} / {t2} ({tr})"
         ml_p = (ml_out.get("calibrated_probability")
                 if isinstance(ml_out, dict) else None)
         return {

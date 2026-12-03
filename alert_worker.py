@@ -27,7 +27,7 @@ def fetch_xau(key: str):
     norm = CandleNormalizer()
     r = requests.get("https://api.twelvedata.com/time_series",
                      params={"symbol": "XAU/USD", "interval": "5min",
-                             "outputsize": 1500, "apikey": key,
+                             "outputsize": 2500, "apikey": key,
                              "timezone": "UTC"}, timeout=15)
     r.raise_for_status()
     js = r.json()
@@ -48,9 +48,17 @@ def fetch_xau(key: str):
             {"Open": "first", "High": "max", "Low": "min",
              "Close": "last", "Volume": "sum"})
             .dropna().reset_index())
-    m5, _ = norm.normalize(raw5, "TWELVEDATA", "M5")
-    m15, _ = norm.normalize(_rs(raw5, "15min"), "TWELVEDATA", "M15")
-    h1, _ = norm.normalize(_rs(raw5, "1h"), "TWELVEDATA", "H1")
+    now_u = pd.Timestamp.now(tz="UTC")
+    def _mk(d, mins):
+        d = d.copy()
+        td = pd.Timedelta(minutes=mins)
+        d["complete"] = (d["timestamp"] + td) <= now_u
+        return d
+    m5, _ = norm.normalize(_mk(raw5, 5), "TWELVEDATA", "M5")
+    m15, _ = norm.normalize(
+        _mk(_rs(raw5, "15min"), 15), "TWELVEDATA", "M15")
+    h1, _ = norm.normalize(
+        _mk(_rs(raw5, "1h"), 60), "TWELVEDATA", "H1")
     return (m5.tail(500).reset_index(drop=True),
             m15.tail(200).reset_index(drop=True),
             h1.tail(150).reset_index(drop=True))
@@ -94,7 +102,7 @@ def main():
             f"Entry: {rk.get('entry_reference')} | "
             f"SL: {rk.get('stop_loss_reference')} | "
             f"TP: {rk.get('take_profit_reference')}\n"
-            f"TP1/2/3: {rk.get('tp_summary', '—')}\n"
+            f"TP1/TP2: {rk.get('tp_summary', '—')}\n"
             f"R:R 1:{rk.get('risk_reward_ratio')} | "
             f"Score B/S: {sc.get('bull')}/{sc.get('bear')}\n"
             f"MTF: {b.get('H1')}/{b.get('M15')}/{b.get('M5')}\n"

@@ -90,16 +90,22 @@ def _tri_wedge_box(hi, lo, c, atr):
         elif c[-1] < min(p[1] for p in lo[-3:]):
             out.append(("Rectangle Breakout", "BEARISH"))
     elif abs(sh) <= fl and sl > fl:
-        out.append(("Ascending Triangle", "BULLISH"))
+        if c[-1] > max(x[1] for x in hi[-3:]):
+            out.append(("Ascending Triangle", "BULLISH"))
     elif sh < -fl and abs(sl) <= fl:
-        out.append(("Descending Triangle", "BEARISH"))
+        if c[-1] < min(x[1] for x in lo[-3:]):
+            out.append(("Descending Triangle", "BEARISH"))
     elif sh < -fl and sl > fl:
-        b = "BULLISH" if c[-1] > c[-5] else "BEARISH"
-        out.append(("Symmetrical Triangle", b))
+        if c[-1] > max(x[1] for x in hi[-3:]):
+            out.append(("Symmetrical Triangle", "BULLISH"))
+        elif c[-1] < min(x[1] for x in lo[-3:]):
+            out.append(("Symmetrical Triangle", "BEARISH"))
     elif sh > fl and sl > fl and sl > sh * 1.15:
-        out.append(("Rising Wedge", "BEARISH"))
+        if c[-1] < lo[-1][1]:
+            out.append(("Rising Wedge", "BEARISH"))
     elif sh < -fl and sl < -fl and sh < sl * 1.15:
-        out.append(("Falling Wedge", "BULLISH"))
+        if c[-1] > hi[-1][1]:
+            out.append(("Falling Wedge", "BULLISH"))
     return out
 
 
@@ -154,7 +160,7 @@ class ChartPatternEngine:
             return {"patterns": [], "bias": "NEUTRAL",
                     "summary": "None detected"}
         found = []
-        for k in range(6):
+        for k in range(2):
             sub = df if k == 0 else df.iloc[:-k]
             if len(sub) < 30: break
             w = sub.tail(80).reset_index(drop=True)

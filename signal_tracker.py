@@ -55,7 +55,6 @@ def record_signal(card, now_utc=None):
         "sl": round(float(rk["stop_loss_reference"]), 2),
         "tp1": float(rk.get("tp1") or tp),
         "tp2": float(rk.get("tp2") or tp),
-        "tp3": float(rk.get("tp3") or tp),
         "best_tp": 0, "exit_price": None,
         "exit_ist": "—", "pnl_pts": 0.0})
     save_signals(items)
@@ -77,23 +76,21 @@ def update_signals(m5_df, cur_px, now_utc):
         t0 = pd.Timestamp(it.get("candle_utc") or it["start_utc"])
         if t0.tzinfo is None: t0 = t0.tz_localize("UTC")
         d, en, sl = it["direction"], float(it["entry"]), float(it["sl"])
-        t1, t2, t3 = float(it["tp1"]), float(it["tp2"]), float(it["tp3"])
+        t1, t2 = float(it["tp1"]), float(it["tp2"])
         btp = int(it.get("best_tp", 0))
-        for _, r in m5_df[tsc > t0].iterrows():
+        for _, r in m5_df[tsc >= t0].iterrows():
             hi, lo, rt = float(r["High"]), float(r["Low"]), str(r["timestamp"])
             hit_sl = (lo <= sl) if d == "BUY" else (hi >= sl)
-            hit_t3 = (hi >= t3) if d == "BUY" else (lo <= t3)
             hit_t2 = (hi >= t2) if d == "BUY" else (lo <= t2)
             hit_t1 = (hi >= t1) if d == "BUY" else (lo <= t1)
             if hit_sl:
-                ex = t2 if btp == 2 else (t1 if btp == 1 else sl)
-                st_t = f"WIN (TP{btp})" if btp > 0 else "LOSS (SL)"
+                ex = t1 if btp >= 1 else sl
+                st_t = "WIN (TP1)" if btp >= 1 else "LOSS (SL)"
                 _close(it, st_t, ex, rt, en, d); chg = True; break
-            if hit_t3:
-                it["best_tp"] = 3
-                _close(it, "WIN (TP3)", t3, rt, en, d); chg = True; break
-            if hit_t2 and btp < 2: btp = 2; it["best_tp"] = 2; chg = True
-            elif hit_t1 and btp < 1: btp = 1; it["best_tp"] = 1; chg = True
+            if hit_t2:
+                it["best_tp"] = 2
+                _close(it, "WIN (TP2)", t2, rt, en, d); chg = True; break
+            if hit_t1 and btp < 1: btp = 1; it["best_tp"] = 1; chg = True
         if it.get("status") == "RUNNING":
             lp = (cur_px - en) if d == "BUY" else (en - cur_px)
             it["live_pts"] = round(lp, 2)
@@ -130,13 +127,13 @@ def render_signals_tab(st, render_card, sig_s):
         st.info("No live running signals.")
     for r in sig_s["running"]:
         lp = r.get("live_pts", 0.0)
-        lv = f"{r['sl']} / {r['tp1']} / {r['tp2']} / {r['tp3']}"
+        lv = f"{r['sl']} / {r['tp1']} / {r['tp2']}"
         render_card([
             ("Signal", f"{r['direction']} · LIVE RUNNING"),
             ("Start Time", r["start_ist"]),
             ("Running Time", r.get("run_time", "0m")),
             ("Entry / Live P/L", f"{r['entry']} / {lp:+.2f} pts"),
-            ("SL / TP1 / TP2 / TP3", lv)])
+            ("SL / TP1 / TP2", lv)])
     st.caption("Given Signals History (IST)")
     if not sig_s["history"]:
         st.info("No closed signals yet.")

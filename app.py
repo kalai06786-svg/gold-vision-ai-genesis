@@ -13,7 +13,7 @@ from indicators.engine import TechnicalIndicatorEngine
 from ict.ict_engine import ICTEngine
 from signal_engine.signal_generator import GoldVisionSignalEngine
 from news_calendar import (
-    fetch_usd_news, active_news_shield, fetch_macro_clues)
+    fetch_usd_news, active_news_shield, fetch_macro_clues, get_news_status)
 from ui_components import (
     inject_tw_theme, render_tw_header, render_tw_chart,
     render_tw_action_bar, render_rows_card, fmt_mtf)
@@ -36,7 +36,6 @@ auto_ref = c2.toggle("Auto 30s", value=False)
 dark = c3.toggle("Dark", value=False)
 inject_tw_theme(dark_mode=dark)
 
-@st.cache_data(ttl=900)
 def load_news(): return fetch_usd_news(True)
 @st.cache_data(ttl=900)
 def load_macro(): return fetch_macro_clues()
@@ -70,16 +69,24 @@ def load_xau(key):
             {"Open": "first", "High": "max", "Low": "min",
              "Close": "last", "Volume": "sum"})
             .dropna().reset_index())
-    m5, _ = norm.normalize(raw5, "TWELVEDATA", "M5")
-    m15, _ = norm.normalize(_rs(raw5, "15min"), "TWELVEDATA", "M15")
-    h1, _ = norm.normalize(_rs(raw5, "1h"), "TWELVEDATA", "H1")
+    now_u = pd.Timestamp.now(tz="UTC")
+    def _mk(d, mins):
+        d = d.copy()
+        td = pd.Timedelta(minutes=mins)
+        d["complete"] = (d["timestamp"] + td) <= now_u
+        return d
+    m5, _ = norm.normalize(_mk(raw5, 5), "TWELVEDATA", "M5")
+    m15, _ = norm.normalize(
+        _mk(_rs(raw5, "15min"), 15), "TWELVEDATA", "M15")
+    h1, _ = norm.normalize(
+        _mk(_rs(raw5, "1h"), 60), "TWELVEDATA", "H1")
     return (m5.tail(500).reset_index(drop=True),
             m15.tail(200).reset_index(drop=True),
             h1.tail(150).reset_index(drop=True))
 
 if st.button("Refresh Live XAUUSD", type="primary",
              use_container_width=True):
-    st.cache_data.clear()
+    load_xau.clear()
 
 def render_terminal():
     try:
@@ -93,8 +100,15 @@ def render_terminal():
     eng = GoldVisionSignalEngine(min_candles=30)
     eng.qv = CandleQualityValidator(min_candles=30,
                                     max_intraday_gaps=15)
+    news_ev = load_news()
+    shield = active_news_shield(news_ev, 15)
     card = eng.generate(m5, m15, h1, instrument="XAUUSD",
                         reference_time=now_utc)
+    if shield and card.get("direction") in ("BUY", "SELL"):
+        t_sh = shield.get("title", "USD News")
+        card["direction"] = "WAIT"
+        card["reason"] = f"NEWS_SHIELD:{t_sh}"
+        card["risk"] = eng.risk.evaluate("WAIT", None, None)
     record_signal(card, now_utc)
     px_now = float(m5["Close"].iloc[-1])
     sig_i = update_signals(m5, px_now, now_utc)
@@ -107,8 +121,6 @@ def render_terminal():
     pct = ((cl - o0) / o0) * 100.0 if o0 else 0.0
     tag = (f"LIVE · {age_m}m ago" if age_m <= 15
            else f"CLOSED/STALE · {age_m // 60}h {age_m % 60}m ago")
-    news_ev = load_news()
-    shield = active_news_shield(news_ev, 15)
     if shield:
         st.warning(f"USD NEWS SHIELD: {shield['title']} ({shield['time_ist']}) — Signals paused ±15m")
     render_tw_header("XAUUSD", cl, pct,
@@ -152,7 +164,7 @@ def render_terminal():
             ("Support / Resistance", (card.get("sr") or {}).get("summary", "—")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
-            ("TP1 / TP2 / TP3", rk.get("tp_summary", "—")),
+            ("TP1 / TP2", rk.get("tp_summary", "—")),
             ("Invalidation", rk.get("invalidation_condition", "—")),
             ("Supporting", se), ("Conflicting", ce)])
         st.caption(
@@ -166,8 +178,11 @@ def render_terminal():
                 ("US 10Y Yield", mc["us10y"]),
                 ("Macro Lean", mc["lean"])])
         st.caption("High-impact USD events this week (IST)")
+        _ns = get_news_status()
+        if _ns.get("source"):
+            st.caption(f"Feed: {_ns['source']} ({_ns.get('count', len(news_ev))} events)")
         if not news_ev:
-            st.info("No High-Impact USD events loaded yet.")
+            st.info(f"No High-Impact USD events loaded ({_ns.get('error') or 'none scheduled'}).")
         for ev in news_ev:
             render_rows_card([
                 ("Event", ev["title"]),
