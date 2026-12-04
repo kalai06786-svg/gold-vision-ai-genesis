@@ -86,12 +86,24 @@ class GoldVisionSignalEngine:
             d = abs(float(en) - float(sl))
             sg = 1.0 if fdir == "BUY" else -1.0
             sc = max(mc["bull_score"], mc["bear_score"])
-            t1 = round(float(en) + sg * 1.2 * d, 2)
-            t2 = round(float(en) + sg * 2.0 * d, 2)
-            tr = ("Strong" if sc >= 7.5 else
-                  ("Good" if sc >= 6.0 else "Standard"))
-            risk["tp1"], risk["tp2"] = t1, t2
-            risk["tp_summary"] = f"{t1} / {t2} ({tr})"
+            e = float(en)
+            t1 = round(e + sg * 1.2 * d, 2)
+            t2 = round(e + sg * 2.0 * d, 2)
+            sup = sr_out.get("support")
+            res = sr_out.get("resistance")
+            if (fdir == "BUY" and res is not None
+                    and (float(res) - e) < 0.85 * (t1 - e)):
+                fdir, frsn = "WAIT", "BLOCKED_RES_TOO_CLOSE"
+            elif (fdir == "SELL" and sup is not None
+                    and (e - float(sup)) < 0.85 * (e - t1)):
+                fdir, frsn = "WAIT", "BLOCKED_SUP_TOO_CLOSE"
+            if fdir == "WAIT":
+                risk = self.risk.evaluate("WAIT", None, None)
+            else:
+                tr = ("Strong" if sc >= 7.5 else
+                      ("Good" if sc >= 6.5 else "Standard"))
+                risk["tp1"], risk["tp2"] = t1, t2
+                risk["tp_summary"] = f"{t1} / {t2} ({tr})"
         ml_p = (ml_out.get("calibrated_probability")
                 if isinstance(ml_out, dict) else None)
         return {
