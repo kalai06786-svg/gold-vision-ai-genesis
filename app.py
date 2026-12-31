@@ -13,6 +13,7 @@ from indicators.engine import TechnicalIndicatorEngine
 from ict.ict_engine import ICTEngine
 from signal_engine.signal_generator import GoldVisionSignalEngine
 from volume_analyzer import attach_futures_volume
+from news_predictor import render_news_predictor
 from news_calendar import (
     fetch_usd_news, active_news_shield, fetch_macro_clues, get_news_status)
 from ui_components import (
@@ -183,6 +184,9 @@ def render_terminal():
                 ("US Dollar (DXY)", mc["dxy"]),
                 ("US 10Y Yield", mc["us10y"]),
                 ("Macro Lean", mc["lean"])])
+        h1_b = (card.get("mtf_biases") or {}).get("H1")
+        render_news_predictor(st, render_rows_card,
+            news_ev, m5, h1_b, mc)
         st.caption("High-impact USD events this week (IST)")
         _ns = get_news_status()
         if _ns.get("source"):
