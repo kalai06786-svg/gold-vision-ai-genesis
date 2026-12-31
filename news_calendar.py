@@ -12,7 +12,7 @@ FF_URLS = (
 INV_KW = ("unemployment", "jobless", "claims")
 CACHE_DIR = Path(__file__).resolve().parent / "signals_data"
 CACHE_FILE = CACHE_DIR / "news_cache.json"
-CACHE_TTL_SEC, MAX_STALE_SEC = 900, 7 * 86400
+CACHE_TTL_SEC, MAX_STALE_SEC = 120, 7 * 86400
 _LAST_STATUS = {"source": None, "fetched_utc": None, "count": 0, "error": None, "from_cache": False}
 
 def get_news_status() -> dict:
@@ -81,10 +81,11 @@ def _fetch_tv(high_only: bool, now):
         except Exception: continue
         u = ev.get("unit") or ""
         fc, pv = _fmt_val(ev.get("forecast"), u), _fmt_val(ev.get("previous"), u)
+        ac = _fmt_val(ev.get("actual"), u)
         t = str(ev.get("title", "USD Event")).strip()
         out.append({"title": t, "impact": imp, "time_utc": ts.isoformat(),
                     "time_ist": ts.tz_convert("Asia/Kolkata").strftime("%a %d %b, %I:%M %p IST"),
-                    "forecast": fc, "previous": pv, "mins_until": int((ts - now).total_seconds() // 60),
+                    "actual": ac, "forecast": fc, "previous": pv, "mins_until": int((ts - now).total_seconds() // 60),
                     "bias_hint": _bias_hint(t, fc)})
     return _refresh_mins(out, now)
 
@@ -105,10 +106,11 @@ def _fetch_ff(high_only: bool, now):
                 except Exception: continue
                 fc = str(ev.get("forecast") or "—").strip() or "—"
                 pv = str(ev.get("previous") or "—").strip() or "—"
+                ac = str(ev.get("actual") or "—").strip()
                 t = str(ev.get("title", "USD Event")).strip()
                 out.append({"title": t, "impact": imp, "time_utc": ts.isoformat(),
                             "time_ist": ts.tz_convert("Asia/Kolkata").strftime("%a %d %b, %I:%M %p IST"),
-                            "forecast": fc, "previous": pv, "mins_until": int((ts - now).total_seconds() // 60),
+                            "actual": ac, "forecast": fc, "previous": pv, "mins_until": int((ts - now).total_seconds() // 60),
                             "bias_hint": _bias_hint(t, fc)})
             return _refresh_mins(out, now)
         except Exception as exc:

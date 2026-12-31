@@ -1,4 +1,4 @@
-"""GOLD VISION — 3-Part News Trade Predictor & Breakout Plan."""
+"""GOLD VISION — Auto News Trade Signal & Breakout Plan."""
 import re
 
 INV_KW = ("unemployment", "jobless", "claims", "layoff")
@@ -20,15 +20,17 @@ def is_inv(title: str) -> bool:
 
 def eval_actual(title, act_s, fc_s):
   a, f = parse_num(act_s), parse_num(fc_s)
-  if a is None or f is None:
-    return "Enter valid numbers", "#707A8A"
+  if a is None or f is None: return None
   if abs(a - f) < 1e-9:
-    return "NEUTRAL (Matched Forecast)", "#F59E0B"
+    return ("NEWS RESULT: NEUTRAL (In Line)",
+            f"Actual {act_s} matched {fc_s}", "#F59E0B")
   up = (a > f) if is_inv(title) else (a < f)
   rel = "Above" if a > f else "Below"
   if up:
-    return f"GOLD UP — BUY BIAS (Actual {rel} Forecast)", "#00B578"
-  return f"GOLD DOWN — SELL BIAS (Actual {rel} Forecast)", "#F1525B"
+    return ("NEWS SIGNAL: BUY GOLD (UP)",
+            f"Actual {act_s} {rel} Forecast {fc_s}", "#00B578")
+  return ("NEWS SIGNAL: SELL GOLD (DOWN)",
+          f"Actual {act_s} {rel} Forecast {fc_s}", "#F1525B")
 
 def predict_news(ev, m5_df, h1_bias, macro):
   sc, notes = 0, []
@@ -44,11 +46,11 @@ def predict_news(ev, m5_df, h1_bias, macro):
   hb = str(h1_bias or "NEUTRAL").upper()
   if hb == "BULLISH": sc += 1; notes.append("H1: Bullish")
   elif hb == "BEARISH": sc -= 1; notes.append("H1: Bearish")
-  if sc >= 2: lean, col = "GOLD UP LEAN (High)", "#00B578"
-  elif sc == 1: lean, col = "GOLD UP LEAN (Mild)", "#00B578"
-  elif sc <= -2: lean, col = "GOLD DOWN LEAN (High)", "#F1525B"
-  elif sc == -1: lean, col = "GOLD DOWN LEAN (Mild)", "#F1525B"
-  else: lean, col = "MIXED — WAIT FOR RELEASE", "#F59E0B"
+  if sc >= 2: lean, col = "PRE-NEWS: BUY LEAN (High)", "#00B578"
+  elif sc == 1: lean, col = "PRE-NEWS: BUY LEAN (Mild)", "#00B578"
+  elif sc <= -2: lean, col = "PRE-NEWS: SELL LEAN (High)", "#F1525B"
+  elif sc == -1: lean, col = "PRE-NEWS: SELL LEAN (Mild)", "#F1525B"
+  else: lean, col = "PRE-NEWS: WAIT FOR RELEASE", "#F59E0B"
   w = m5_df.tail(6)
   hi = round(float(w["High"].max()), 2)
   lo = round(float(w["Low"].min()), 2)
@@ -58,8 +60,17 @@ def predict_news(ev, m5_df, h1_bias, macro):
           "sell_below": round(lo - 0.5, 2),
           "rng_hi": hi, "rng_lo": lo}
 
+def _banner(st, title, sub, col):
+  st.markdown(
+    f'<div style="background:{col}18;border:1.5px solid {col};'
+    f'border-radius:12px;padding:10px 14px;margin-bottom:8px;">'
+    f'<div style="color:{col};font-weight:800;font-size:.95rem;">'
+    f'{title}</div>'
+    f'<div style="font-size:.78rem;opacity:.85;margin-top:2px;">'
+    f'{sub}</div></div>', unsafe_allow_html=True)
+
 def render_news_predictor(st, render_card, events, m5, h1_b, macro):
-  st.caption("News Trade Predictor (Wait 5m after spike)")
+  st.caption("Auto News Trade Signal (Live Calendar)")
   up_ev = [e for e in (events or [])
            if e.get("mins_until", -999) >= -60]
   if not up_ev:
@@ -67,19 +78,17 @@ def render_news_predictor(st, render_card, events, m5, h1_b, macro):
     return
   ev = up_ev[0]
   pr = predict_news(ev, m5, h1_b, macro)
-  ln_h = f'<span style="color:{pr["color"]};">{pr["lean"]}</span>'
+  live = eval_actual(ev["title"], ev.get("actual"),
+                     ev.get("forecast"))
+  if live:
+    _banner(st, live[0], f"{ev['title']} · {live[1]}", live[2])
+  else:
+    _banner(st, pr["lean"], f"{ev['title']} · {pr['notes']}",
+            pr["color"])
   bp = f"BUY Above {pr['buy_above']} | SELL Below {pr['sell_below']}"
+  ac_s = ev.get("actual") or "Pending"
   render_card([
-    ("Next Event", f"{ev['title']} ({ev['time_ist']})"),
-    ("Pre-News Lean", ln_h),
-    ("Clues", pr["notes"]),
+    ("Event & Time", f"{ev['title']} ({ev['time_ist']})"),
+    ("Actual / Forecast", f"{ac_s} / {ev.get('forecast', '—')}"),
     ("30m News Range", f"{pr['rng_lo']} to {pr['rng_hi']}"),
-    ("Post-News Plan", bp)])
-  act = st.text_input("Type Actual Number at Release",
-    placeholder=f"Forecast is {ev.get('forecast', '—')}",
-    key="news_act_in")
-  if act.strip():
-    msg, col = eval_actual(ev["title"], act, ev.get("forecast"))
-    st.markdown(f'<div style="padding:8px 12px;border-radius:10px;'
-      f'font-weight:800;color:{col};border:1px solid {col}55;">'
-      f'{msg}</div>', unsafe_allow_html=True)
+    ("Breakout Plan", bp)])
