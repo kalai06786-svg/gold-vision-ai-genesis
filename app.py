@@ -12,6 +12,7 @@ from data.validation.quality_validator import CandleQualityValidator
 from indicators.engine import TechnicalIndicatorEngine
 from ict.ict_engine import ICTEngine
 from signal_engine.signal_generator import GoldVisionSignalEngine
+from volume_analyzer import attach_futures_volume
 from news_calendar import (
     fetch_usd_news, active_news_shield, fetch_macro_clues, get_news_status)
 from ui_components import (
@@ -64,6 +65,7 @@ def load_xau(key):
     wk = (wd == 5) | ((wd == 4) & (hr >= 22)) | ((wd == 6) & (hr < 22))
     raw5 = df[~wk][["timestamp", "Open", "High",
                     "Low", "Close", "Volume"]].reset_index(drop=True)
+    raw5 = attach_futures_volume(raw5)
     def _rs(d, rl):
         return (d.set_index("timestamp").resample(rl).agg(
             {"Open": "first", "High": "max", "Low": "min",
@@ -148,6 +150,7 @@ def render_terminal():
         render_rows_card([
             ("MTF (H1/M15/M5)", fmt_mtf(card.get("mtf_biases") or {})),
             ("Confluence (B/S)", f"{bull} / {bear}"),
+            ("Market Volume", (card.get("volume") or {}).get("summary", "—")),
             ("ATR-14",
              f"{v.get('atr_14', '—')} ({v.get('regime', '—')})"),
             ("Entry / SL / TP", rp)])
@@ -161,6 +164,7 @@ def render_terminal():
         render_rows_card([
             ("Decision", dec),
             ("Chart Patterns", (card.get("patterns") or {}).get("summary", "None detected")),
+            ("Market Volume", (card.get("volume") or {}).get("summary", "—")),
             ("Support / Resistance", (card.get("sr") or {}).get("summary", "—")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
@@ -194,6 +198,11 @@ def render_terminal():
         ind = TechnicalIndicatorEngine().analyze(m5)
         ict = ICTEngine().analyze(m5)
         rows = [(k, str(val)) for k, val in ind["latest"].items()]
+        vd = card.get("volume") or {}
+        bp = vd.get("buy_pct", 50)
+        sp = vd.get("sell_pct", 50)
+        rows += [("Buy / Sell Vol", f"{bp}% / {sp}%"),
+            ("Volume Feed", vd.get("source", "—"))]
         rows += [("ICT Zone", f"{ict['zone']} ({ict['session']})"),
                  ("Regime", card.get("market_regime", "—"))]
         render_rows_card(rows)

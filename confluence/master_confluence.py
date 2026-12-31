@@ -1,7 +1,7 @@
 """Master Multi-Layer Confluence Coordinator (default = WAIT)."""
 
 WEIGHTS = {"CORE_SMC": 3.0, "MTF": 2.0, "ICT": 1.5,
-           "INDICATORS": 1.0, "QUANT": 1.0, "ML": 1.0, "PATTERNS": 1.5, "SR": 1.5}
+           "INDICATORS": 1.0, "QUANT": 1.0, "ML": 1.0, "PATTERNS": 1.5, "SR": 1.5, "VOLUME": 1.5}
 
 
 class MasterConfluenceEngine:
@@ -12,7 +12,7 @@ class MasterConfluenceEngine:
         self.weights = dict(WEIGHTS)
 
     def evaluate(self, core_smc, mtf=None, ict=None, ind=None,
-                 quant=None, ml=None, safety=None, timestamp_utc=None, patterns=None, sr=None):
+                 quant=None, ml=None, safety=None, timestamp_utc=None, patterns=None, sr=None, vol=None):
         if not isinstance(core_smc, dict):
             raise ValueError("core_smc must be a dict")
         bull_ev, bear_ev, conf, bull, bear = [], [], [], 0.0, 0.0
@@ -80,6 +80,16 @@ class MasterConfluenceEngine:
             if sb == "BULLISH": bull += self.weights["SR"]; bull_ev.append("SR:SUPPORT")
             elif sb == "BEARISH": bear += self.weights["SR"]; bear_ev.append("SR:RESISTANCE")
 
+        if isinstance(vol, dict):
+            vb = vol.get("bias")
+            if vb == "BULLISH":
+                bull += self.weights["VOLUME"]
+                bull_ev.append("VOLUME:BULL")
+            elif vb == "BEARISH":
+                bear += self.weights["VOLUME"]
+                bear_ev.append("VOLUME:BEAR")
+            if vol.get("weak_volume"):
+                conf.append("VOLUME:WEAK")
         if bull > 0 and bear > 0:
             conf.append(f"OPPOSING:bull={round(bull, 2)},bear={round(bear, 2)}")
         if bull >= self.min_score and (bull - bear) >= self.min_margin:

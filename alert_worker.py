@@ -10,6 +10,7 @@ for p in (str(ROOT), str(ROOT / "smc_ict")):
 from data.normalisation.normalizer import CandleNormalizer
 from data.validation.quality_validator import CandleQualityValidator
 from signal_engine.signal_generator import GoldVisionSignalEngine
+from volume_analyzer import attach_futures_volume
 from news_calendar import fetch_usd_news, active_news_shield
 
 def send_tg(msg: str):
@@ -43,6 +44,7 @@ def fetch_xau(key: str):
     wk = (wd == 5) | ((wd == 4) & (hr >= 22)) | ((wd == 6) & (hr < 22))
     raw5 = df[~wk][["timestamp", "Open", "High",
                     "Low", "Close", "Volume"]].reset_index(drop=True)
+    raw5 = attach_futures_volume(raw5)
     def _rs(d, rl):
         return (d.set_index("timestamp").resample(rl).agg(
             {"Open": "first", "High": "max", "Low": "min",
@@ -108,6 +110,7 @@ def main():
             f"MTF: {b.get('H1')}/{b.get('M15')}/{b.get('M5')}\n"
             f"Patterns: {(card.get('patterns') or {}).get('summary', 'None')}\n"
             f"S/R: {(card.get('sr') or {}).get('summary', '—')}\n"
+            f"Volume: {(card.get('volume') or {}).get('summary', '—')}\n"
             f"UTC: {card.get('timestamp_utc')}\n"
             f"Analysis Only — No Live Orders"
         )
