@@ -167,7 +167,7 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
             ls.append({"price": float(sr["resistance"]),
                        "color": "#F1525B", "title": "RES"})
     if vp:
-        for k, col, lb in (("poc", "#F59E0B", "POC"),
+        for k, col, lb in (("poc", "#F1525B", "POC"),
             ("vah", "#8B5CF6", "VAH"), ("val", "#8B5CF6", "VAL")):
             if vp.get(k):
                 ls.append({"price": float(vp[k]),
@@ -196,6 +196,7 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
     html = f"""<div style="position:relative;height:395px;
  background:{bg};border:1px solid {bd};border-radius:12px;">
  {lg}{ws_dot}<div id="twc" style="width:100%;height:395px;"></div>
+ <canvas id="vpc" style="position:absolute;top:0;left:0;width:100%;height:395px;pointer-events:none;z-index:4;"></canvas>
  </div><script src="{url}"></script><script>
  const el=document.getElementById('twc');
  const ch=LightweightCharts.createChart(el,{{
@@ -231,8 +232,38 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
  const n=isL?ld.length:cd.length;
  ch.timeScale().setVisibleLogicalRange({{
   from:Math.max(0,n-48),to:n+3}});
- new ResizeObserver(()=>ch.applyOptions({{
-  width:el.clientWidth}})).observe(el);
+  const vpb={json.dumps((vp or {}).get("bins") or [])};
+ function drawVP(){{
+  const cv=document.getElementById("vpc");
+  if(!cv||!vpb.length||isL) return;
+  const dpr=window.devicePixelRatio||1;
+  const W=el.clientWidth, H=395;
+  cv.width=W*dpr; cv.height=H*dpr;
+  const ctx=cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  let mx=1; vpb.forEach(b=>{{mx=Math.max(mx,b.up+b.dn);}});
+  const maxW=W*0.32;
+  vpb.forEach(b=>{{
+   const y1=s.priceToCoordinate(b.p1);
+   const y0=s.priceToCoordinate(b.p0);
+   if(y1===null||y0===null) return;
+   const tp=Math.min(y1,y0);
+   const bh=Math.max(2,Math.abs(y0-y1)-1);
+   const uw=(b.up/mx)*maxW, dw=(b.dn/mx)*maxW;
+   const a=b.va?0.78:0.26;
+   ctx.fillStyle=`rgba(66,165,245,${{a}})`;
+   ctx.fillRect(4,tp,uw,bh);
+   ctx.fillStyle=`rgba(255,202,40,${{a}})`;
+   ctx.fillRect(4+uw,tp,dw,bh);
+  }});
+ }}
+ setTimeout(drawVP,60);
+ ch.timeScale().subscribeVisibleLogicalRangeChange(drawVP);
+ el.addEventListener("wheel",()=>setTimeout(drawVP,40));
+ el.addEventListener("pointerup",()=>setTimeout(drawVP,40));
+ new ResizeObserver(()=>{{ch.applyOptions({{
+  width:el.clientWidth}});drawVP();}}).observe(el);
  const wk={json.dumps(ws_key)}, step={int(tf_sec)};
  if(wk){{
   const dot=document.getElementById('wsd');

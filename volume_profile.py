@@ -1,4 +1,4 @@
-"""GOLD VISION — Volume Profile (POC, VAH, VAL)."""
+"""GOLD VISION — Volume Profile (POC, VAH, VAL + Buy/Sell Bins)."""
 import numpy as np, pandas as pd
 
 class VolumeProfileEngine:
@@ -6,10 +6,10 @@ class VolumeProfileEngine:
     self.lb, self.nb, self.va = lookback, bins, va_pct
 
   def analyze(self, df: pd.DataFrame) -> dict:
-    if df is None or len(df) < 25:
-      return {"bias": "NEUTRAL", "poc": None, "vah": None,
-              "val": None, "position": "Unavailable",
-              "summary": "Not enough candles"}
+    empty = {"bias": "NEUTRAL", "poc": None, "vah": None,
+             "val": None, "position": "Unavailable",
+             "summary": "Not enough candles", "bins": []}
+    if df is None or len(df) < 25: return empty
     w = df.tail(self.lb).reset_index(drop=True)
     hi, lo = w["High"].to_numpy(float), w["Low"].to_numpy(float)
     op, cl = w["Open"].to_numpy(float), w["Close"].to_numpy(float)
@@ -21,22 +21,25 @@ class VolumeProfileEngine:
       v = (np.maximum(hi - lo, 1e-6) + np.abs(cl - op)) * 100
     p0, p1 = float(lo.min()), float(hi.max())
     if p1 <= p0:
-      return {"bias": "NEUTRAL", "poc": round(p0, 2),
-              "vah": round(p1, 2), "val": round(p0, 2),
-              "position": "Flat", "summary": f"POC {p0:.2f}"}
+      empty.update({"poc": round(p0, 2), "vah": round(p1, 2),
+                    "val": round(p0, 2), "position": "Flat",
+                    "summary": f"POC {p0:.2f}"})
+      return empty
     ed = np.linspace(p0, p1, self.nb + 1)
-    mids, h = (ed[:-1] + ed[1:]) / 2.0, np.zeros(self.nb)
+    mids = (ed[:-1] + ed[1:]) / 2.0
+    uh, dh = np.zeros(self.nb), np.zeros(self.nb)
     for i in range(len(w)):
       if v[i] <= 0: continue
-      b0 = int(np.searchsorted(ed, lo[i], "right")) - 1
-      b1 = int(np.searchsorted(ed, hi[i], "right")) - 1
-      b0 = max(0, min(self.nb - 1, b0))
-      b1 = max(0, min(self.nb - 1, b1))
-      h[b0:b1 + 1] += v[i] / (b1 - b0 + 1)
+      b0 = max(0, min(self.nb - 1,
+                      int(np.searchsorted(ed, lo[i], "right")) - 1))
+      b1 = max(0, min(self.nb - 1,
+                      int(np.searchsorted(ed, hi[i], "right")) - 1))
+      share = v[i] / (b1 - b0 + 1)
+      if cl[i] >= op[i]: uh[b0:b1 + 1] += share
+      else: dh[b0:b1 + 1] += share
+    h = uh + dh
     tot = float(h.sum())
-    if tot <= 0:
-      return {"bias": "NEUTRAL", "poc": None, "vah": None,
-              "val": None, "position": "No Vol", "summary": "—"}
+    if tot <= 0: return empty
     pi = li = ri = int(np.argmax(h))
     acc, tgt = float(h[pi]), tot * self.va
     while acc < tgt and (li > 0 or ri < self.nb - 1):
@@ -59,6 +62,11 @@ class VolumeProfileEngine:
       bias = "BULLISH"
     elif c < o and (abs(c - vah) <= nr or abs(c - poc) <= nr):
       bias = "BEARISH"
+    bins = [{"p0": round(float(ed[k]), 2),
+             "p1": round(float(ed[k + 1]), 2),
+             "up": round(float(uh[k]), 1),
+             "dn": round(float(dh[k]), 1),
+             "va": bool(li <= k <= ri)} for k in range(self.nb)]
     sm = f"POC {poc:.2f} | VA {val:.2f}-{vah:.2f} | {pos}"
     return {"bias": bias, "poc": poc, "vah": vah, "val": val,
-            "position": pos, "summary": sm}
+            "position": pos, "summary": sm, "bins": bins}
