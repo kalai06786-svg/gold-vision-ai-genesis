@@ -44,7 +44,27 @@ def close_manual(sid, mode):
                float(it["entry"]), it["direction"])
         save_signals(items); return
 
-def clear_signals(): save_signals([])
+def _sync_gh_clear():
+  import base64, requests, streamlit as st
+  tok = str(st.secrets.get("GITHUB_PAT", "")).strip()
+  if not tok: return
+  u = ("https://api.github.com/repos/kalai06786-svg/"
+       "gold-vision-ai-genesis/contents/"
+       "signals_data/signals_log.json")
+  hd = {"Authorization": f"token {tok}"}
+  r = requests.get(u, headers=hd, timeout=10)
+  if r.status_code != 200: return
+  sha = r.json().get("sha")
+  b64 = base64.b64encode(b"[]").decode()
+  requests.put(u, headers=hd, timeout=10, json={
+    "message": "Clear signal history", "content": b64,
+    "sha": sha})
+
+def clear_signals():
+  save_signals([])
+  try: _sync_gh_clear()
+  except Exception: pass
+
 
 def record_signal(card, now_utc=None):
     d = card.get("direction", "WAIT")

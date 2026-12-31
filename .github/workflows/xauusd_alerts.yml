@@ -1,28 +1,29 @@
-name: XAUUSD Live Alerts
+name: Gold Vision 24/7 XAUUSD Alerts
 on:
   schedule:
-    - cron: '*/5 * * * 1-5'
+    - cron: "*/5 * * * *"
   workflow_dispatch:
-    inputs:
-      test_alert:
-        description: 'Send test Telegram alert (true/false)'
-        default: 'false'
+permissions:
+  contents: write
 jobs:
-  scan:
+  check-signals:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - run: pip install pandas numpy scipy scikit-learn requests
-      - env:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run 24/7 Signal & Alert Worker
+        env:
           TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python alert_worker.py
+      - name: Save Signal History to Repo
         run: |
-          if [ "${{ github.event.inputs.test_alert }}" = "true" ]; then
-            python alert_worker.py --test
-          else
-            python alert_worker.py
-          fi
+          git config user.name "Gold Vision Bot"
+          git config user.email "kalai06786@gmail.com"
+          git add signals_data/signals_log.json || true
+          git diff --cached --quiet || (
+            git commit -m "Update 24/7 signal history" && git push)

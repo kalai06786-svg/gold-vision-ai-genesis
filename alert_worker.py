@@ -12,6 +12,7 @@ from data.validation.quality_validator import CandleQualityValidator
 from signal_engine.signal_generator import GoldVisionSignalEngine
 from volume_analyzer import attach_futures_volume
 from news_calendar import fetch_usd_news, active_news_shield
+from signal_tracker import (load_signals, record_signal, update_signals)
 
 def send_tg(msg: str):
     tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -94,7 +95,12 @@ def main():
     d = card.get("direction", "WAIT")
     rk = card.get("risk") or {}
     print(f"EVAL: {d} | {card.get('reason')} | {card.get('timestamp_utc')}")
-    if d in ("BUY", "SELL") and rk.get("risk_approved"):
+    prev = {x.get("id") for x in load_signals()}
+    record_signal(card, now_utc)
+    update_signals(m5, float(m5["Close"].iloc[-1]), now_utc)
+    sid = f"{card.get('timestamp_utc')}_{d}"
+    if (d in ("BUY", "SELL") and rk.get("risk_approved")
+        and sid not in prev):
         sc = card.get("scores") or {}
         b = card.get("mtf_biases") or {}
         cl = float(m5["Close"].iloc[-1])
