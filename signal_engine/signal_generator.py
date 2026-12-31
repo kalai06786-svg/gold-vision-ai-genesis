@@ -11,6 +11,7 @@ from confluence.master_confluence import MasterConfluenceEngine
 from risk_management.risk_engine import RiskManagementEngine
 from chart_patterns import ChartPatternEngine
 from sr_levels import SupportResistanceEngine
+from volume_profile import VolumeProfileEngine
 from volume_analyzer import VolumeAnalyzer
 
 class GoldVisionSignalEngine:
@@ -25,6 +26,7 @@ class GoldVisionSignalEngine:
         self.risk = RiskManagementEngine()
         self.pat = ChartPatternEngine()
         self.sr = SupportResistanceEngine()
+        self.vp = VolumeProfileEngine()
         self.vol = VolumeAnalyzer()
 
     def generate(self, m5_df, m15_df=None, h1_df=None, ml_out=None,
@@ -60,11 +62,12 @@ class GoldVisionSignalEngine:
         q_out = self.quant.analyze(m5c)
         pat_out = self.pat.analyze(m5c)
         sr_out = self.sr.analyze(m5c)
+        vp_out = self.vp.analyze(m5c)
         vol_out = self.vol.analyze(m5c)
         mc = self.master_conf.evaluate(
             core_out, mtf=mtf, ict=ict_out, ind=ind_out, quant=q_out,
             ml=ml_out, safety=safe, timestamp_utc=mtf["as_of_utc"],
-            patterns=pat_out, sr=sr_out, vol=vol_out)
+            patterns=pat_out, sr=sr_out, vol=vol_out, vp=vp_out)
         cl = float(m5c["Close"].iloc[-1])
         atr = float(ind_out["latest"].get("ATR_14") or 0.0)
         risk = self.risk.evaluate(
@@ -121,4 +124,4 @@ class GoldVisionSignalEngine:
             "conflicting_evidence": mc["conflicting_evidence"],
             "ml_probability": ml_p, "mtf_biases": mtf["biases"],
             "market_regime": q_out["market_regime"],
-            "patterns": pat_out, "sr": sr_out, "volume": vol_out, "safety": safe}
+            "patterns": pat_out, "sr": sr_out, "volume": vol_out, "vol_profile": vp_out, "safety": safe}

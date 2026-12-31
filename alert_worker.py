@@ -111,6 +111,7 @@ def main():
             f"Patterns: {(card.get('patterns') or {}).get('summary', 'None')}\n"
             f"S/R: {(card.get('sr') or {}).get('summary', '—')}\n"
             f"Volume: {(card.get('volume') or {}).get('summary', '—')}\n"
+            f"Vol Profile: {(card.get('vol_profile') or {}).get('summary', '—')}\n"
             f"UTC: {card.get('timestamp_utc')}\n"
             f"Analysis Only — No Live Orders"
         )

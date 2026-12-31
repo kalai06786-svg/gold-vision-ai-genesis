@@ -137,11 +137,11 @@ def render_terminal():
                 else (900 if tf == "15m" else 3600))
         if tf == "Line":
             render_tw_chart(m5, rk, mode="Line", dark=dark,
-                            ws_key=td_key, tf_sec=300, sr=card.get("sr"))
+                            ws_key=td_key, tf_sec=300, sr=card.get("sr"), vp=card.get("vol_profile"))
         else:
             df_t = m5 if tf == "5m" else (m15 if tf == "15m" else h1)
             render_tw_chart(df_t, rk, mode="Candles", dark=dark,
-                            ws_key=td_key, tf_sec=tf_s, sr=card.get("sr"))
+                            ws_key=td_key, tf_sec=tf_s, sr=card.get("sr"), vp=card.get("vol_profile"))
         render_tw_action_bar(cl, bull, bear)
         v = rk.get("volatility_context") or {}
         rp = (f"{rk.get('entry_reference') or '—'} / "
@@ -151,6 +151,7 @@ def render_terminal():
             ("MTF (H1/M15/M5)", fmt_mtf(card.get("mtf_biases") or {})),
             ("Confluence (B/S)", f"{bull} / {bear}"),
             ("Market Volume", (card.get("volume") or {}).get("summary", "—")),
+            ("Volume Profile", (card.get("vol_profile") or {}).get("summary", "—")),
             ("ATR-14",
              f"{v.get('atr_14', '—')} ({v.get('regime', '—')})"),
             ("Entry / SL / TP", rp)])
@@ -165,6 +166,7 @@ def render_terminal():
             ("Decision", dec),
             ("Chart Patterns", (card.get("patterns") or {}).get("summary", "None detected")),
             ("Market Volume", (card.get("volume") or {}).get("summary", "—")),
+            ("Volume Profile", (card.get("vol_profile") or {}).get("summary", "—")),
             ("Support / Resistance", (card.get("sr") or {}).get("summary", "—")),
             ("Reason", card.get("reason", "—")),
             ("Risk / Reward", rr),
