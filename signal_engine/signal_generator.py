@@ -80,9 +80,9 @@ class GoldVisionSignalEngine:
         if fdir in ("BUY", "SELL") and atr > 0:
             e20 = float(m5c["Close"].ewm(
                 span=20, adjust=False).mean().iloc[-1])
-            if fdir == "BUY" and (cl - e20) > 3.8 * atr:
+            if fdir == "BUY" and (cl - e20) > 1.5 * atr:
                 fdir, frsn = "WAIT", "BLOCKED_EXTREME_SPIKE_TOP"
-            elif fdir == "SELL" and (e20 - cl) > 3.8 * atr:
+            elif fdir == "SELL" and (e20 - cl) > 1.5 * atr:
                 fdir, frsn = "WAIT", "BLOCKED_EXTREME_SPIKE_BOTTOM"
             if fdir == "WAIT":
                 risk = self.risk.evaluate("WAIT", None, None)

@@ -51,15 +51,13 @@ class VolumeProfileEngine:
     vah = round(float(ed[ri + 1]), 2)
     val = round(float(ed[li]), 2)
     c, o = float(cl[-1]), float(op[-1])
-    nr = max((p1 - p0) / self.nb * 0.8, 0.5)
+    nr = max((vah - val) * 0.25, 0.8)
     pos = ("Above VA" if c >= vah else "Below VA" if c <= val
            else "Above POC" if c >= poc else "Below POC")
     bias = "NEUTRAL"
-    if c > o and (c >= vah or abs(c - val) <= nr
-                  or (c >= poc and abs(c - poc) <= nr)):
+    if c > o and (abs(c - val) <= nr or abs(c - poc) <= nr):
       bias = "BULLISH"
-    elif c < o and (c <= val or abs(c - vah) <= nr
-                    or (c <= poc and abs(c - poc) <= nr)):
+    elif c < o and (abs(c - vah) <= nr or abs(c - poc) <= nr):
       bias = "BEARISH"
     sm = f"POC {poc:.2f} | VA {val:.2f}-{vah:.2f} | {pos}"
     return {"bias": bias, "poc": poc, "vah": vah, "val": val,
