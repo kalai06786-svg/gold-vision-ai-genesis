@@ -199,7 +199,15 @@ def render_terminal():
     with t3:
         ind = TechnicalIndicatorEngine().analyze(m5)
         ict = ICTEngine().analyze(m5)
-        rows = [(k, str(val)) for k, val in ind["latest"].items()]
+        vd = card.get("volume") or {}
+        rows = []
+        for k, val in ind["latest"].items():
+            if k == "VWAP" and val is None and vd.get("vwap"):
+                vp = vd.get("vwap_pos", "")
+                val = f"{vd['vwap']} ({vp})"
+            elif k == "VOL_RATIO_20" and val is None:
+                val = f"{vd.get('ratio', 1.0):.2f}x"
+            rows.append((k, str(val)))
         vd = card.get("volume") or {}
         bp = vd.get("buy_pct", 50)
         sp = vd.get("sell_pct", 50)
