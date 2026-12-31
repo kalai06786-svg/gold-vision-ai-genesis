@@ -5,7 +5,7 @@ WEIGHTS = {"CORE_SMC": 3.0, "MTF": 2.0, "ICT": 1.5,
 
 
 class MasterConfluenceEngine:
-    def __init__(self, min_score=6.5, min_margin=3.0):
+    def __init__(self, min_score=5.0, min_margin=2.0):
         if min_score <= 0 or min_margin <= 0:
             raise ValueError("Thresholds must be > 0")
         self.min_score, self.min_margin = float(min_score), float(min_margin)
@@ -92,14 +92,14 @@ class MasterConfluenceEngine:
                 conf.append("VOLUME:WEAK")
         if bull > 0 and bear > 0:
             conf.append(f"OPPOSING:bull={round(bull, 2)},bear={round(bear, 2)}")
+        if h1_b == "BEARISH" and bull > bear:
+            bull = max(0.0, bull - 1.0)
+            conf.append("H1_CAUTION:BEARISH(-1.0)")
+        elif h1_b == "BULLISH" and bear > bull:
+            bear = max(0.0, bear - 1.0)
+            conf.append("H1_CAUTION:BULLISH(-1.0)")
         if bull >= self.min_score and (bull - bear) >= self.min_margin:
-            if h1_b == "BEARISH":
-                conf.append("H1_TREND:BEARISH")
-                return out("WAIT", "BLOCKED_AGAINST_H1_TREND")
             return out("BUY", "CONFLUENCE_BUY_CONFIRMED")
         if bear >= self.min_score and (bear - bull) >= self.min_margin:
-            if h1_b == "BULLISH":
-                conf.append("H1_TREND:BULLISH")
-                return out("WAIT", "BLOCKED_AGAINST_H1_TREND")
             return out("SELL", "CONFLUENCE_SELL_CONFIRMED")
         return out("WAIT", "INSUFFICIENT_CONFLUENCE")

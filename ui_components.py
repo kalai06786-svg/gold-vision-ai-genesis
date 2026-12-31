@@ -138,6 +138,15 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
           for t, v in zip(ts, m5)]
     d10 = [{"time": t, "value": round(float(v), 2)}
            for t, v in zip(ts, m10)]
+    vs = w["Volume"].astype(float)
+    if (vs.tail(20) > 0).sum() < 5:
+        rng = (w["High"] - w["Low"]).abs()
+        vs = (rng + (w["Close"] - w["Open"]).abs()) * 100
+    vd = [{"time": t, "value": round(float(v), 1),
+        "color": "rgba(0,181,120,0.45)" if c >= o
+        else "rgba(241,82,91,0.45)"}
+        for t, o, c, v in zip(
+            ts, w["Open"], w["Close"], vs)]
     d30 = [{"time": t, "value": round(float(v), 2)}
            for t, v in zip(ts, m30)]
     ls = []
@@ -203,7 +212,14 @@ def render_tw_chart(df, risk=None, mode="Candles", dark=False,
    priceLineVisible:false,lastValueVisible:false}});
   ch.addLineSeries(opt('#9C27B0')).setData({json.dumps(d5)});
   ch.addLineSeries(opt('#00BCD4')).setData({json.dumps(d10)});
-  ch.addLineSeries(opt('#FF9800')).setData({json.dumps(d30)});}}
+  ch.addLineSeries(opt('#FF9800')).setData({json.dumps(d30)});
+  s.priceScale().applyOptions(
+    {{scaleMargins:{{top:0.08,bottom:0.24}}}});
+  const vh=ch.addHistogramSeries(
+    {{priceFormat:{{type:'volume'}},priceScaleId:''}});
+  vh.priceScale().applyOptions(
+    {{scaleMargins:{{top:0.78,bottom:0}}}});
+  vh.setData({json.dumps(vd)});}}
  ls.forEach(l=>s.createPriceLine({{price:l.price,color:l.color,
   lineWidth:1,lineStyle:2,axisLabelVisible:true,title:l.title}}));
  const n=isL?ld.length:cd.length;

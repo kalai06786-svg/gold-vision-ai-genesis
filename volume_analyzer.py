@@ -69,8 +69,14 @@ class VolumeAnalyzer:
                else "Seller Control" if bias == "BEARISH"
                else "Weak Volume" if wk else "Balanced Volume")
         vp = "Above VWAP" if abv else "Below VWAP"
+        lv = ("HIGH VOLUME" if rat >= 1.3 else
+              "LOW VOLUME" if rat < 0.75 else
+              "NORMAL VOLUME")
+        vn = int(round(float(v.iloc[-1])))
+        va = int(round(avg))
         return {
             "bias": bias, "ratio": rat, "buy_pct": bp,
             "sell_pct": sp, "vwap": round(vw, 2),
             "vwap_pos": vp, "weak_volume": wk, "source": src,
-            "summary": f"{lbl} | {rat:.2f}x Avg | {vp}"}
+            "vol_now": vn, "vol_avg": va, "level": lv,
+            "summary": f"{lv} | {vn:,} ({rat:.2f}x) | {lbl}"}
